@@ -40,6 +40,9 @@ function formsOf(m) {
     {properties: nine},
     {optionalProperties: nine},
     {properties: {a: {properties: {c: m}}}},
+    {properties: {a: {values: m}}},
+    {values: {values: m}},
+    {values: m, metadata: {union: [{values: {type: "string"}}]}},
     {elements: {properties: {a: m}}},
     {definitions: {d: m}, ref: "d"},
     {definitions: {d: m}, properties: {a: {ref: "d"}}},
@@ -92,9 +95,21 @@ function isEmpty(s) {
   return typeof s == "object" && s !== null && Object.keys(s).length === 0
 }
 
-function inChangedClass(s) {
+function subschemasOf(s) {
+  return [
+    s.elements,
+    s.values,
+    ...Object.values(s.properties || {}),
+    ...Object.values(s.optionalProperties || {}),
+    ...Object.values(s.mapping || {}),
+    ...Object.values(s.definitions || {}),
+  ]
+}
+
+function validatorChanged(s) {
   if (typeof s != "object" || s === null) return false
   if (s.elements !== undefined && isEmpty(s.elements)) return true
+  if (s.values !== undefined && isEmpty(s.values)) return true
   const required = Object.values(s.properties || {})
   const optional = Object.values(s.optionalProperties || {})
   if (s.properties !== undefined || s.optionalProperties !== undefined) {
@@ -103,50 +118,65 @@ function inChangedClass(s) {
       return true
     }
   }
-  const subschemas = [
-    s.elements,
-    s.values,
-    ...required,
-    ...optional,
-    ...Object.values(s.mapping || {}),
-    ...Object.values(s.definitions || {}),
-  ]
-  return subschemas.some(inChangedClass)
+  return subschemasOf(s).some(validatorChanged)
 }
 
-function generate({Ajv, standaloneCode}, schema, opts) {
+function parserChanged(s) {
+  if (typeof s != "object" || s === null) return false
+  if (isEmpty(s.properties)) return true
+  return subschemasOf(s).some(parserChanged)
+}
+
+function validatorCode({Ajv, standaloneCode}, schema, opts) {
+  const ajv = new Ajv({...opts, code: {...opts.code, source: true}})
+  return standaloneCode(ajv, ajv.compile(schema))
+}
+
+function parserCode({Ajv}, schema, opts) {
+  return new Ajv(opts).compileParser(schema).toString()
+}
+
+function generate(code, build, schema, opts) {
   try {
-    const ajv = new Ajv({...opts, code: {...opts.code, source: true}})
-    return standaloneCode(ajv, ajv.compile(schema))
+    return code(build, schema, opts)
   } catch (e) {
     return `ERROR: ${e.message}`
   }
 }
 
-const counts = {
-  schemas: corpus.size,
-  optionSets: optionSets.length,
-  unchangedClass: {identical: 0, different: 0},
-  changedClass: {identical: 0, different: 0},
-  errors: 0,
+const kinds = {
+  validator: [validatorCode, validatorChanged],
+  parser: [parserCode, parserChanged],
 }
+
+const counts = {schemas: corpus.size, optionSets: optionSets.length}
 const unexpected = []
 const changed = []
 const errorMessages = new Set()
-for (const [key, schema] of corpus) {
-  const expected = inChangedClass(schema)
-  for (const opts of optionSets) {
-    const master = generate(builds.master, schema, opts)
-    const branch = generate(builds.branch, schema, opts)
-    if (master.startsWith("ERROR") || branch.startsWith("ERROR")) {
-      counts.errors++
-      errorMessages.add(`${key} | ${master.slice(0, 120)} | ${branch.slice(0, 120)}`)
-    }
-    const result = master === branch ? "identical" : "different"
-    counts[expected ? "changedClass" : "unchangedClass"][result]++
-    if (!expected && result === "different") unexpected.push({schema: key, opts, master, branch})
-    if (expected && result === "different" && Object.keys(opts).length === 0) {
-      changed.push({schema: key, master, branch})
+for (const kind in kinds) {
+  const [code, isChanged] = kinds[kind]
+  const c = (counts[kind] = {
+    unchangedClass: {identical: 0, different: 0},
+    changedClass: {identical: 0, different: 0},
+    errors: 0,
+  })
+  for (const [key, schema] of corpus) {
+    const expected = isChanged(schema)
+    for (const opts of optionSets) {
+      const master = generate(code, builds.master, schema, opts)
+      const branch = generate(code, builds.branch, schema, opts)
+      if (master.startsWith("ERROR") || branch.startsWith("ERROR")) {
+        c.errors++
+        errorMessages.add(`${kind} | ${key} | ${master.slice(0, 100)} | ${branch.slice(0, 100)}`)
+      }
+      const result = master === branch ? "identical" : "different"
+      c[expected ? "changedClass" : "unchangedClass"][result]++
+      if (!expected && result === "different") {
+        unexpected.push({kind, schema: key, opts, master, branch})
+      }
+      if (expected && result === "different" && Object.keys(opts).length === 0) {
+        changed.push({kind, schema: key, master, branch})
+      }
     }
   }
 }
@@ -155,9 +185,13 @@ fs.mkdirSync(outDir, {recursive: true})
 fs.writeFileSync(path.join(outDir, "summary.json"), JSON.stringify({counts, unexpected}, null, 2))
 fs.writeFileSync(
   path.join(outDir, "changed.txt"),
-  changed.map((c) => `### ${c.schema}\n--- master\n${c.master}\n+++ branch\n${c.branch}\n`).join("\n")
+  changed
+    .map((c) => `### ${c.kind} ${c.schema}\n--- master\n${c.master}\n+++ branch\n${c.branch}\n`)
+    .join("\n")
 )
 console.log(JSON.stringify(counts, null, 2))
 for (const m of errorMessages) console.log("ERROR", m)
-for (const u of unexpected.slice(0, 5)) console.log("UNEXPECTED", u.schema, JSON.stringify(u.opts))
+for (const u of unexpected.slice(0, 5)) {
+  console.log("UNEXPECTED", u.kind, u.schema, JSON.stringify(u.opts))
+}
 process.exit(unexpected.length === 0 ? 0 : 1)

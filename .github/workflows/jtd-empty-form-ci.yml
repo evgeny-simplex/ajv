@@ -21,6 +21,25 @@ jobs:
       - run: npm run build
       - run: npm run test-ci
 
+  master-lib:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: git checkout e504feba51ce49228bc5ff6ac3e6eed8441a3b30 -- lib
+      - run: git diff --stat HEAD -- lib
+      - run: npm install
+      - run: npm run build
+      - run: >-
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register
+          spec/jtd-schema.spec.ts spec/issues/1949_jtd_empty_values.spec.ts -R dot
+
   codegen:
     runs-on: ubuntu-latest
     steps:

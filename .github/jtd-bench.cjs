@@ -32,7 +32,9 @@ const validateSets = {
     {properties: {a: {}}, additionalProperties: true},
     {a: 1, c: 2},
   ],
+  "changed: {values: {}}": [{values: {}}, {a: 1, b: "x"}],
   "unchanged: {elements: string}": [{elements: {type: "string"}}, ["a", "b", "c"]],
+  "unchanged: {values: string}": [{values: {type: "string"}}, {a: "x", b: "y"}],
   "unchanged: {properties: {foo}, optionalProperties: {bar}}": [
     {properties: {foo: {type: "string"}}, optionalProperties: {bar: {type: "string"}}},
     {foo: "a", bar: "b"},
