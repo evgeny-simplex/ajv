@@ -318,5 +318,7 @@ function getJsonPointer(
   // even though resolution failed we need to return SchemaEnv to throw exception
   // so that compileAsync loads missing schema.
   const {schemaId} = this.opts
-  return env || new SchemaEnv({schema, schemaId, root, baseId})
+  env = env || new SchemaEnv({schema, schemaId, root, baseId})
+  if (env.schema !== env.root.schema) return env
+  return undefined
 }

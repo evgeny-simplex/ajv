@@ -6,6 +6,7 @@ import standaloneCode from "../dist/standalone"
 import AjvPack from "../dist/standalone/instance"
 import {_, str, nil, strConcat, CodeGen, Name, Scope, ValueScope} from "../dist/compile/codegen"
 import discriminator from "../dist/vocabularies/discriminator"
+import {getData} from "../dist/compile/validate"
 import * as fs from "fs"
 
 const results: Record<string, unknown> = {}
@@ -491,6 +492,89 @@ describe("coverage probes", function () {
   )
 
   probe("lone high surrogate", () => new _Ajv().compile({maxLength: 1})("\uD800a"))
+
+  probe("jtd boolean definition without inlining", () =>
+    new AjvJTD({validateSchema: false, inlineRefs: false}).compile({
+      definitions: {a: true},
+      ref: "a",
+    } as any)(1)
+  )
+
+  probe("functions after a failed compile of a referenced schema", () => {
+    const ajv = new _Ajv({code: {source: true}})
+    ajv.addSchema({$id: "http://e.com/b4.json", $ref: "http://e.com/e4.json"})
+    ajv.addSchema({
+      $id: "http://e.com/e4.json",
+      allOf: [{$ref: "http://e.com/b4.json"}, {$ref: "http://e.com/missing4.json"}],
+    })
+    const out: unknown[] = []
+    try {
+      ajv.getSchema("http://e.com/e4.json")
+    } catch (e) {
+      out.push((e as Error).message)
+    }
+    const b: any = ajv.getSchema("http://e.com/b4.json")
+    out.push(typeof b)
+    try {
+      out.push(b(1))
+    } catch (e) {
+      out.push((e as Error).message)
+    }
+    try {
+      out.push(standaloneCode(ajv, b).length)
+    } catch (e) {
+      out.push((e as Error).message)
+    }
+    return out
+  })
+
+  probe("standalone code during compilation", () => {
+    const ajv = new _Ajv({code: {source: true}})
+    const out: unknown[] = []
+    ajv.addKeyword({
+      keyword: "kstandalone",
+      compile: () => {
+        try {
+          out.push(standaloneCode(ajv, ajv.getSchema("http://e.com/b5.json")).length)
+        } catch (e) {
+          out.push((e as Error).message)
+        }
+        return () => true
+      },
+    })
+    ajv.addSchema({$id: "http://e.com/b5.json", $ref: "http://e.com/e5.json"})
+    ajv.addSchema({
+      $id: "http://e.com/e5.json",
+      allOf: [{$ref: "http://e.com/b5.json"}, {kstandalone: true}],
+    })
+    ajv.getSchema("http://e.com/e5.json")
+    return out
+  })
+
+  probe("evaluated property with undefined value", () => {
+    const ajv = new _Ajv2019()
+    ajv.addKeyword({
+      keyword: "kundef",
+      type: "object",
+      before: "unevaluatedProperties",
+      code(cxt) {
+        cxt.it.props = {a: undefined}
+      },
+    })
+    const v = ajv.compile({kundef: true, unevaluatedProperties: false})
+    return [v({}), v({a: 1})]
+  })
+
+  probe("getData with empty pointer", () => {
+    const ajv = new _Ajv()
+    ajv.addKeyword({
+      keyword: "kroot",
+      code(cxt) {
+        cxt.pass(_`${getData("", cxt.it)} !== undefined`)
+      },
+    })
+    return ajv.compile({kroot: true})(1)
+  })
 
   probe("compile of a schema while it compiles", () => {
     const ajv = new _Ajv()
