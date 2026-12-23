@@ -576,6 +576,61 @@ describe("coverage probes", function () {
     return ajv.compile({kroot: true})(1)
   })
 
+  function jtdKeywordCompiling(compileOther: (ajv: AjvJTD, schema: any) => unknown): () => unknown {
+    return () => {
+      const ajv = new AjvJTD()
+      const schema = {properties: {a: {type: "string"}}, kjtd: true}
+      const out: unknown[] = []
+      ajv.addKeyword({
+        keyword: "kjtd",
+        compile: () => {
+          try {
+            out.push(typeof compileOther(ajv, schema))
+          } catch (e) {
+            out.push((e as Error).message)
+          }
+          return () => true
+        },
+      })
+      try {
+        out.push(typeof ajv.compile(schema))
+      } catch (e) {
+        out.push((e as Error).message)
+      }
+      return out
+    }
+  }
+
+  probe(
+    "compileSerializer while the schema compiles",
+    jtdKeywordCompiling((ajv, schema) => ajv.compileSerializer(schema))
+  )
+
+  probe(
+    "compileParser while the schema compiles",
+    jtdKeywordCompiling((ajv, schema) => ajv.compileParser(schema))
+  )
+
+  function evaluatedProps(props: Record<string, true | undefined>): () => unknown {
+    return () => {
+      const ajv = new _Ajv2019()
+      ajv.addKeyword({
+        keyword: "kprops",
+        type: "object",
+        before: "unevaluatedProperties",
+        code(cxt) {
+          cxt.it.props = props
+        },
+      })
+      const v = ajv.compile({kprops: true, unevaluatedProperties: false})
+      return [v({b: 1}), v({a: 1})]
+    }
+  }
+
+  probe("evaluated properties with an undefined value", evaluatedProps({a: undefined, b: true}))
+
+  probe("evaluated properties empty", evaluatedProps({}))
+
   probe("invalid$data without $data", () => {
     const ajv = new _Ajv()
     ajv.addKeyword({keyword: "kinv", schemaType: "number", code: (cxt) => cxt.fail(cxt.invalid$data())})
