@@ -39,7 +39,7 @@ jobs:
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
-          git worktree add --detach ../base 77ac95ab76808cebde418db786448e13d21132dc
+          git worktree add --detach ../base 96484bbac8d98b822fe2a65fdcf79f8ac34d6380
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build > /dev/null)
           node scripts/evaluated/coverage.js
@@ -54,7 +54,9 @@ jobs:
         with:
           node-version: 22.x
       - name: new tests on ep/prototype-keys
-        run: bash scripts/evaluated/master.sh
+        run: bash scripts/evaluated/master.sh 96484bbac8d98b822fe2a65fdcf79f8ac34d6380 prototype-keys
+      - name: new tests on master
+        run: bash scripts/evaluated/master.sh f192c2c8192dddff70c5635e79b2817b0992c079 master
 
   bench:
     runs-on: ubuntu-latest

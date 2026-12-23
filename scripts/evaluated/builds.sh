@@ -4,8 +4,8 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 builds="$(dirname "$root")/builds"
 declare -A commits=(
-  [base]=77ac95ab76808cebde418db786448e13d21132dc
-  [base2]=77ac95ab76808cebde418db786448e13d21132dc
+  [base]=96484bbac8d98b822fe2a65fdcf79f8ac34d6380
+  [base2]=96484bbac8d98b822fe2a65fdcf79f8ac34d6380
   [head]="$(git -C "$root" rev-parse origin/ep/evaluated-tracking)"
 )
 
