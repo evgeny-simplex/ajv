@@ -52,13 +52,26 @@ function time(prepare, run) {
   return {value: median(samples.slice(3)), unit: "ms"}
 }
 
+function compileStandalone(Ajv2020, schema) {
+  const {_} = require(path.resolve(buildDir, "dist/compile/codegen"))
+  const standaloneCode = require(path.resolve(buildDir, "dist/standalone")).default
+  const {fullFormats} = require("ajv-formats/dist/formats")
+  const formats = _`require("ajv-formats/dist/formats").fullFormats`
+  const ajv = new Ajv2020({...options, $data: true, code: {source: true, formats}})
+  for (const name in fullFormats) ajv.addFormat(name, fullFormats[name])
+  const code = standaloneCode(ajv, ajv.compile(schema))
+  const module = {exports: {}}
+  new Function("require", "module", "exports", code)(require, module, module.exports)
+  return module.exports
+}
+
 function measure() {
   const Ajv2020 = require(path.resolve(buildDir, "dist/2020"))
   if (kind === "meta") {
     return {...time(() => new Ajv2020(options), (ajv) => ajv.getSchema(META)), correct: true}
   }
-  const {schema, cases} = workloads.ajv[workloadName]
-  const validate = new Ajv2020(options).compile(schema)
+  const {schema, cases, standalone} = workloads.ajv[workloadName]
+  const validate = standalone ? compileStandalone(Ajv2020, schema) : new Ajv2020(options).compile(schema)
   const correct = cases.every(([data, valid]) => validate(data) === valid)
   if (kind === "compile") {
     const prepare = () => {

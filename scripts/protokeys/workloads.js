@@ -104,6 +104,17 @@ exports.ajv = {
       [{child: {z: 1}}, false],
     ],
   },
+  formatDataStandalone: {
+    schema: {
+      type: "object",
+      properties: {str: {type: "string", format: {$data: "1/strFormat"}}, strFormat: {type: "string"}},
+    },
+    cases: [
+      [{str: "f81d4fae-7dec-11d0-a765-00a0c91e6bf6", strFormat: "uuid"}, true],
+      [{str: "x", strFormat: "uuid"}, false],
+    ],
+    standalone: true,
+  },
   uniqueObjects: {
     schema: {type: "array", uniqueItems: true},
     cases: [
