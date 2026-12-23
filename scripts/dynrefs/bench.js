@@ -24,6 +24,8 @@ const validated = [
   "tree364",
   "openapi",
   "schemaBase",
+  "openapiLarge",
+  "schemaBaseLarge",
   "generic",
   "itemResource",
   "meta",

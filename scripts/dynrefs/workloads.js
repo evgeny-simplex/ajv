@@ -203,6 +203,22 @@ const document = {
   security: [{bearer: []}],
 }
 
+const largeDocument = JSON.parse(JSON.stringify(document))
+for (let i = 0; i < 100; i++) {
+  largeDocument.components.schemas[`Item${i}`] = {
+    type: "object",
+    required: ["id", "name"],
+    properties: {
+      id: {type: "integer", format: "int64", minimum: 1},
+      name: {type: "string", minLength: 1, maxLength: 64},
+      tags: {type: "array", items: {type: "string"}, maxItems: 10, uniqueItems: true},
+      status: {type: "string", enum: ["active", "inactive"]},
+      parent: {$ref: `#/components/schemas/Item${Math.max(0, i - 1)}`},
+    },
+    additionalProperties: false,
+  }
+}
+
 const withoutInfo = {...document, info: undefined}
 const badSchemaType = JSON.parse(JSON.stringify(document))
 badSchemaType.components.schemas.Pet.type = 123
@@ -270,6 +286,21 @@ module.exports = {
     cases: [
       {data: document, valid: true},
       {data: withoutInfo, valid: false},
+      {data: badSchemaType, valid: false},
+    ],
+  },
+  openapiLarge: {
+    schema: openapiDocument,
+    cases: [
+      {data: largeDocument, valid: true},
+      {data: withoutInfo, valid: false},
+    ],
+  },
+  schemaBaseLarge: {
+    schemas: openapiDeps,
+    schema: openapiBase,
+    cases: [
+      {data: largeDocument, valid: true},
       {data: badSchemaType, valid: false},
     ],
   },
