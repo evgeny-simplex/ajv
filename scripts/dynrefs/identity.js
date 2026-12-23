@@ -1,6 +1,7 @@
 "use strict"
 
 const path = require("path")
+const fs = require("fs")
 const glob = require("glob")
 
 const root = path.resolve(__dirname, "../..")
@@ -152,3 +153,26 @@ console.log(`identical: ${identical}`)
 console.log(`different: ${total - identical}`)
 for (const d of differences) console.log(JSON.stringify(d, null, 2))
 if (identical !== total) process.exitCode = 1
+
+const previousDir = path.join(builds, "p")
+if (fs.existsSync(previousDir)) {
+  const previous = load(previousDir)
+  const workloads = require("./workloads")
+  const onCases = [
+    ...cases,
+    ...Object.entries(workloads)
+      .filter(([, w]) => w && w.schema !== undefined)
+      .map(([name, w]) => ({name: `workload ${name}`, cls: "Ajv2020", deps: w.schemas, schema: w.schema})),
+  ]
+  let onTotal = 0
+  const changed = []
+  for (const c of onCases) {
+    for (const [index, set] of optionSets.entries()) {
+      const opts = options(set, {fullDynamicRefs: true})
+      onTotal++
+      if (generate(previous, c, opts) !== generate(head, c, opts)) changed.push(`${c.name}, option set ${index}`)
+    }
+  }
+  console.log(`option on, build p against head: ${onTotal - changed.length} of ${onTotal} identical`)
+  for (const name of changed) console.log(`  different: ${name}`)
+}
