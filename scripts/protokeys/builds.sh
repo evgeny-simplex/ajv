@@ -5,6 +5,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 builds="$(dirname "$root")/builds"
 declare -A commits=(
   [master]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
+  [master2]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
   [head]="$(git -C "$root" rev-parse HEAD)"
   [equality]="$(git -C "$root" rev-parse origin/ep/prototype-keys-equality)"
 )

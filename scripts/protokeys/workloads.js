@@ -74,6 +74,36 @@ exports.ajv = {
       [["a", 1, "a"], false],
     ],
   },
+  uniquePrimitives: {
+    schema: {type: "array", uniqueItems: true},
+    cases: [
+      [[...strings.slice(0, 50), ...numbers.slice(0, 50)], true],
+      [["a", 1, "a"], false],
+    ],
+  },
+  refRecursive: {
+    schema: {
+      type: "object",
+      properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},
+      $defs: {c: {type: "object", $ref: "#", unevaluatedProperties: false}},
+    },
+    cases: [
+      [{a: "x", child: {a: "y", child: {a: "z", child: {a: "w"}}}}, true],
+      [{child: {z: 1}}, false],
+    ],
+  },
+  refDynamic: {
+    schema: {
+      $id: "https://example.com/bench-dynamic-ref",
+      $dynamicAnchor: "meta",
+      type: "object",
+      properties: {a: {type: "string"}, child: {$dynamicRef: "#meta", unevaluatedProperties: false}},
+    },
+    cases: [
+      [{a: "x", child: {a: "y", child: {a: "z", child: {a: "w"}}}}, true],
+      [{child: {z: 1}}, false],
+    ],
+  },
   uniqueObjects: {
     schema: {type: "array", uniqueItems: true},
     cases: [

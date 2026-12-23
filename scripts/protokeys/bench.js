@@ -9,12 +9,12 @@ const rounds = Number(process.argv[2] || 7)
 const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 
-const order = ["master", "head", "equality"]
+const order = ["master", "master2", "head", "equality"]
 const configs = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
 const comparisons = configs.slice(1).map((name) => [name, "master"])
 
 const names = Object.keys(workloads.ajv)
-const compiled = names.filter((name) => /^(unevaluated|uniqueStrings|uniqueNumbers$)/.test(name))
+const compiled = names.filter((name) => /^(unevaluated|uniqueStrings|uniqueNumbers$|ref)/.test(name))
 const kinds = [
   {kind: "validate", title: "Validation (validations/s)", workloads: names},
   {kind: "compile", title: "Compilation of the schema (ms)", workloads: compiled},
