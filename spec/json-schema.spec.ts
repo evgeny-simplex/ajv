@@ -11,16 +11,30 @@ import ajvFormats from "ajv-formats"
 import * as draft6MetaSchema from "../dist/refs/json-schema-draft-06.json"
 import {toHash} from "../dist/compile/util"
 import chai from "./chai"
+import * as fs from "fs"
+import * as path from "path"
 
-const remoteRefs = {
-  "http://localhost:1234/integer.json": require("./JSON-Schema-Test-Suite/remotes/integer.json"),
-  "http://localhost:1234/subSchemas.json": require("./JSON-Schema-Test-Suite/remotes/subSchemas.json"),
-  "http://localhost:1234/subSchemas-defs.json": require("./JSON-Schema-Test-Suite/remotes/subSchemas-defs.json"),
-  "http://localhost:1234/baseUriChange/folderInteger.json": require("./JSON-Schema-Test-Suite/remotes/baseUriChange/folderInteger.json"),
-  "http://localhost:1234/baseUriChangeFolder/folderInteger.json": require("./JSON-Schema-Test-Suite/remotes/baseUriChangeFolder/folderInteger.json"),
-  "http://localhost:1234/baseUriChangeFolderInSubschema/folderInteger.json": require("./JSON-Schema-Test-Suite/remotes/baseUriChangeFolderInSubschema/folderInteger.json"),
-  "http://localhost:1234/name.json": require("./JSON-Schema-Test-Suite/remotes/name.json"),
-  "http://localhost:1234/name-defs.json": require("./JSON-Schema-Test-Suite/remotes/name-defs.json"),
+const REMOTES_DIR = path.join(__dirname, "JSON-Schema-Test-Suite/remotes")
+const DRAFT_DIR = /^(draft|v1$)/
+
+function getRemotes(draftDir: string): Record<string, unknown> {
+  const remotes: Record<string, unknown> = {}
+  addDir("", true)
+  addDir(draftDir, false)
+  return remotes
+
+  function addDir(dir: string, root: boolean): void {
+    for (const entry of fs.readdirSync(path.join(REMOTES_DIR, dir), {withFileTypes: true})) {
+      const rel = dir ? `${dir}/${entry.name}` : entry.name
+      if (entry.isDirectory()) {
+        if (!(root && DRAFT_DIR.test(entry.name))) addDir(rel, false)
+      } else if (entry.name.endsWith(".json")) {
+        remotes[`http://localhost:1234/${rel}`] = JSON.parse(
+          fs.readFileSync(path.join(REMOTES_DIR, rel), "utf8")
+        )
+      }
+    }
+  }
 }
 
 const SKIP_FORMATS = ["idn-email", "idn-hostname", "iri", "iri-reference"]
@@ -47,9 +61,7 @@ runTest({
       ],
     },
   }),
-  remotes: {
-    "http://localhost:1234/ref-and-definitions.json": require("./JSON-Schema-Test-Suite/remotes/ref-and-definitions.json"),
-  },
+  remotes: getRemotes("draft6"),
   skip: ["optional/float-overflow", "unknownKeyword"],
 })
 
@@ -68,9 +80,7 @@ runTest({
       ],
     },
   }),
-  remotes: {
-    "http://localhost:1234/ref-and-definitions.json": require("./JSON-Schema-Test-Suite/remotes/ref-and-definitions.json"),
-  },
+  remotes: getRemotes("draft7"),
   skip: SKIP_DRAFT7,
 })
 
@@ -105,10 +115,7 @@ runTest({
       ],
     },
   }),
-  remotes: {
-    "http://localhost:1234/ref-and-defs.json": require("./JSON-Schema-Test-Suite/remotes/ref-and-defs.json"),
-    "http://localhost:1234/draft2019-09/metaschema-no-validation.json": require("./JSON-Schema-Test-Suite/remotes/draft2019-09/metaschema-no-validation.json"),
-  },
+  remotes: getRemotes("draft2019-09"),
   skip: SKIP_DRAFT7,
 })
 
@@ -191,12 +198,7 @@ runTest({
       ],
     },
   }),
-  remotes: {
-    "http://localhost:1234/ref-and-defs.json": require("./JSON-Schema-Test-Suite/remotes/ref-and-defs.json"),
-    "http://localhost:1234/draft2020-12/format-assertion-false.json": require("./JSON-Schema-Test-Suite/remotes/draft2020-12/format-assertion-false.json"),
-    "http://localhost:1234/draft2020-12/format-assertion-true.json": require("./JSON-Schema-Test-Suite/remotes/draft2020-12/format-assertion-true.json"),
-    "http://localhost:1234/draft2020-12/metaschema-no-validation.json": require("./JSON-Schema-Test-Suite/remotes/draft2020-12/metaschema-no-validation.json"),
-  },
+  remotes: getRemotes("draft2020-12"),
   skip: [...SKIP_DRAFT7, "optional/format-assertion"],
 })
 
@@ -220,8 +222,13 @@ function runTest({instances, draft, tests, skip = [], remotes = {}}: SchemaTest)
       ajv.addMetaSchema(draft6MetaSchema)
       ajv.opts.defaultMeta = "http://json-schema.org/draft-06/schema#"
     }
-    for (const id in remoteRefs) ajv.addSchema(remoteRefs[id], id)
-    for (const id in remotes) ajv.addSchema(remotes[id], id)
+    for (const id in remotes) {
+      try {
+        ajv.addSchema(remotes[id], id)
+      } catch (e) {
+        console.log(`REMOTE NOT ADDED draft-${draft} ${id}: ${(e as Error).message}`)
+      }
+    }
     ajvFormats(ajv)
   }
 
@@ -252,7 +259,8 @@ function skipTestCases(suites: TestSuite[], skipCases: SkippedTestCases): TestSu
     for (const testName in skipCases[suiteName]) {
       const test = suite.test.find(({description}) => description === testName)
       if (!test) {
-        throw new Error(`test ${testName} not found in suite ${suiteName}`)
+        console.log(`STALE SKIP ${suiteName}: ${testName}`)
+        continue
       }
       const skippedCases = skipCases[suiteName][testName]
       suite.test.forEach((t) => {

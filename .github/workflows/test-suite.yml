@@ -1,0 +1,44 @@
+name: test-suite
+
+on:
+  push:
+    branches: [ep/test-suite-ci]
+
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: master
+            ref: c486d29d089eef3bb1ab7fd98a2a41e94e23ee3d
+          - name: suite
+            ref: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run json-tests
+      - run: npm link
+      - run: npm link --legacy-peer-deps ajv
+      - name: json-schema.spec.ts
+        run: npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/json-schema.spec.ts -R json --reporter-option output=results/suite.json
+        env:
+          AJV_FULL_TEST: "true"
+        continue-on-error: true
+      - name: test-spec with coverage
+        run: npx nyc --reporter=json-summary --reporter=json --report-dir=results/coverage npm run test-spec
+        env:
+          AJV_FULL_TEST: "true"
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: results-${{ matrix.name }}
+          path: results
