@@ -14,15 +14,33 @@ jobs:
           - name: es2018
             node: 22.x
             tsc: ""
+            tsnode: "{}"
+            nyc: ""
           - name: es2018-node18
             node: 18.x
             tsc: ""
-          - name: sourcemap
+            tsnode: "{}"
+            nyc: ""
+          - name: es2018-dist
             node: 22.x
-            tsc: "--sourceMap"
-          - name: es2020
+            tsc: ""
+            tsnode: '{"allowJs":false}'
+            nyc: "--source-map=false"
+          - name: es2018-lib
+            node: 22.x
+            tsc: ""
+            tsnode: '{"allowJs":false}'
+            nyc: ""
+          - name: es2020-dist
             node: 22.x
             tsc: "--target ES2020"
+            tsnode: '{"allowJs":false}'
+            nyc: "--source-map=false"
+          - name: es2020-lib
+            node: 22.x
+            tsc: "--target ES2020"
+            tsnode: '{"allowJs":false}'
+            nyc: ""
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,13 +55,17 @@ jobs:
           cp -r lib/refs dist
           rm dist/refs/json-schema-2019-09/index.ts dist/refs/json-schema-2020-12/index.ts dist/refs/jtd-schema.ts
       - name: package size
-        run: npm pack --dry-run --json --ignore-scripts | node -e 'const [p] = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify({size: p.size, unpackedSize: p.unpackedSize, entryCount: p.entryCount}))'
+        run: |
+          npm pack --dry-run --json --ignore-scripts > pack.json
+          node -e 'const [p] = require("./pack.json"); console.log(p.size, p.unpackedSize, p.entryCount)'
+          ls dist/*.map | wc -l
       - run: npm run json-tests
       - run: npm link
       - run: npm link --legacy-peer-deps ajv
-      - run: npx nyc --reporter=text-summary --reporter=json-summary --reporter=json --reporter=lcov npm run test-spec
+      - run: npx nyc ${{ matrix.nyc }} --reporter=text-summary --reporter=json-summary --reporter=json --reporter=lcov npm run test-spec
         env:
           AJV_FULL_TEST: "true"
+          TS_NODE_COMPILER_OPTIONS: ${{ matrix.tsnode }}
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.name }}
