@@ -95,6 +95,8 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
+      - name: formats object variants
+        run: node --allow-natives-syntax scripts/protokeys/formats.js
       - name: build master, head and extra builds
         run: bash scripts/protokeys/builds.sh
         env:

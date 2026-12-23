@@ -11,6 +11,31 @@ const constant = {a: 1, b: "x", c: [1, 2, 3], d: {e: true, f: null, g: {h: "i"}}
 const patternData = {a: "s", b: 1, ...keys("x-", 8)}
 const anyOfData = {b: 1, ...keys("y-", 8)}
 
+const FORMATS = 'require("ajv-formats/dist/formats").fullFormats'
+
+exports.formatVariants = {
+  plain: (f) => f,
+  dict: (f) => `Object.assign(Object.create(null), ${f})`,
+  protoAssign: (f) => `Object.assign(Object.create(Object.create(null)), ${f})`,
+  assignSetProto: (f) => `Object.setPrototypeOf(Object.assign({}, ${f}), null)`,
+  spreadSetProto: (f) => `Object.setPrototypeOf({...${f}}, null)`,
+}
+
+function formatWorkload(formats) {
+  return {
+    schema: {
+      type: "object",
+      properties: {str: {type: "string", format: {$data: "1/strFormat"}}, strFormat: {type: "string"}},
+    },
+    cases: [
+      [{str: "f81d4fae-7dec-11d0-a765-00a0c91e6bf6", strFormat: "uuid"}, true],
+      [{str: "x", strFormat: "uuid"}, false],
+    ],
+    standalone: true,
+    formats,
+  }
+}
+
 exports.ajv = {
   unevaluatedPatterns: {
     schema: {
@@ -104,17 +129,13 @@ exports.ajv = {
       [{child: {z: 1}}, false],
     ],
   },
-  formatDataStandalone: {
-    schema: {
-      type: "object",
-      properties: {str: {type: "string", format: {$data: "1/strFormat"}}, strFormat: {type: "string"}},
-    },
-    cases: [
-      [{str: "f81d4fae-7dec-11d0-a765-00a0c91e6bf6", strFormat: "uuid"}, true],
-      [{str: "x", strFormat: "uuid"}, false],
-    ],
-    standalone: true,
-  },
+  formatDataStandalone: formatWorkload(),
+  ...Object.fromEntries(
+    Object.entries(exports.formatVariants).map(([name, code]) => [
+      `formatData_${name}`,
+      formatWorkload(code(FORMATS)),
+    ])
+  ),
   uniqueObjects: {
     schema: {type: "array", uniqueItems: true},
     cases: [
