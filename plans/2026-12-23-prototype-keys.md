@@ -9,8 +9,10 @@ Validation results depend on whether a data key is the name of an `Object.protot
   `patternProperties`, `dependentSchemas`, `anyOf`, `oneOf`, `if` or `$ref`, also with `ownProperties: true`. The
   tracker is created as `{}` (lib/compile/util.ts:131, 139, 162) and read as `props[key]`
   (lib/vocabularies/unevaluated/unevaluatedProperties.ts:72). #2685
-- `uniqueItems` with one scalar item type accepts a repeated `"__proto__"`. The index of seen items is created as
-  `{}` (lib/vocabularies/validation/uniqueItems.ts:49), and `indices["__proto__"] = i` is ignored. #2696
+- `uniqueItems` with scalar item types including `string` accepts a repeated `"__proto__"`, and with several item
+  types a repeated `"__proto_"`, which the suffix `"_"` of string items turns into `"__proto__"`. The index of seen
+  items is created as `{}` (lib/vocabularies/validation/uniqueItems.ts:49), and `indices["__proto__"] = i` is
+  ignored. #2696
 - `uniqueItems`, `enum` and `const` throw a TypeError for objects with a `valueOf` or `toString` property that is
   not a function, and treat equal objects with an object-valued `constructor` property as different.
   lib/runtime/equal.ts re-exports `fast-deep-equal`, which reads `constructor`, `valueOf` and `toString` from the
@@ -24,7 +26,7 @@ are found in it. Equality reads `constructor`, `valueOf` and `toString` from the
 | File | Change |
 |---|---|
 | lib/compile/util.ts | `emptyHash(gen)`: code `Object.create(obj)`, with `obj = Object.create(null)` in the external scope; the tracker of evaluated properties created with it at its three creation sites |
-| lib/vocabularies/validation/uniqueItems.ts | the index of seen items created with `emptyHash` |
+| lib/vocabularies/validation/uniqueItems.ts | the index of seen items created with `emptyHash` when the item types include `string`; `{}` for number, integer, boolean and null items |
 | lib/runtime/equal.ts | `equal` of `fast-deep-equal` 3.1.3, with `constructor`, `valueOf` and `toString` read from the prototype; objects without a prototype compared by their properties |
 | lib/compile/resolve.ts | `equal` imported from lib/runtime/equal.ts |
 | package.json | `fast-deep-equal` removed from dependencies |

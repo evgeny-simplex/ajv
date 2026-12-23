@@ -170,6 +170,17 @@ describe("data keys named like Object.prototype members", function () {
       }
     })
 
+    it("should report them and them without the last character as duplicates of two types", () => {
+      const schema = {type: "array", items: {type: ["string", "number"]}, uniqueItems: true}
+      for (const validate of compile(schema)) {
+        for (const item of [...names, ...names.map((name) => name.slice(0, -1))]) {
+          assert.strictEqual(validate([item, item]), false, item)
+          assert.deepStrictEqual(validate.errors?.[0].params, {i: 0, j: 1}, item)
+          assert.strictEqual(validate([item, 1]), true, item)
+        }
+      }
+    })
+
     it("should compare objects with them as keys", () => {
       for (const validate of compile({type: "array", uniqueItems: true})) {
         for (const name of names) {
