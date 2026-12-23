@@ -1,0 +1,29 @@
+name: parse-bench
+
+on:
+  push:
+    branches: [ep/better-parse-bench]
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: rounds
+        type: string
+        default: "11"
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master twice, the pull request and the per-object variant
+        run: bash scripts/parse-bench/builds.sh
+      - name: generated code and parsed objects
+        run: node scripts/parse-bench/code.js
+      - name: parse time
+        run: node scripts/parse-bench/run.js ${{ inputs.rounds || '11' }}
