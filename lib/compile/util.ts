@@ -87,14 +87,15 @@ type MergeEvaluatedFunc<T extends SomeEvaluated> = (
   gen: CodeGen,
   from: Name | T,
   to: Name | Exclude<T, true> | undefined,
-  toName?: typeof Name
+  toName?: typeof Name | Name
 ) => Name | T
 
 interface MakeMergeFuncArgs<T extends SomeEvaluated> {
   mergeNames: (gen: CodeGen, from: Name, to: Name) => void
   mergeToName: (gen: CodeGen, from: T, to: Name) => void
   mergeValues: (from: T, to: Exclude<T, true>) => T
-  resultToName: (gen: CodeGen, res?: T | Name) => Name
+  resultToName: (gen: CodeGen, res?: T) => Name
+  assignResult: (gen: CodeGen, name: Name, res: T | Name) => Name
 }
 
 function makeMergeEvaluated<T extends SomeEvaluated>({
@@ -102,11 +103,9 @@ function makeMergeEvaluated<T extends SomeEvaluated>({
   mergeToName,
   mergeValues,
   resultToName,
+  assignResult,
 }: MakeMergeFuncArgs<T>): MergeEvaluatedFunc<T> {
   return (gen, from, to, toName) => {
-    if (toName === Name && from instanceof Name && !(to instanceof Name)) {
-      from = resultToName(gen, from)
-    }
     const res =
       to === undefined
         ? from
@@ -115,6 +114,7 @@ function makeMergeEvaluated<T extends SomeEvaluated>({
         : from instanceof Name
         ? (mergeToName(gen, to, from), from)
         : mergeValues(from, to)
+    if (toName instanceof Name && !(to instanceof Name)) return assignResult(gen, toName, res)
     return toName === Name && !(res instanceof Name) ? resultToName(gen, res) : res
   }
 }
@@ -147,6 +147,7 @@ export const mergeEvaluated: MergeEvaluated = {
       }),
     mergeValues: (from, to) => (from === true ? true : {...from, ...to}),
     resultToName: evaluatedPropsToName,
+    assignResult: assignEvaluatedProps,
   }),
   items: makeMergeEvaluated({
     mergeNames: (gen, from, to) =>
@@ -159,14 +160,25 @@ export const mergeEvaluated: MergeEvaluated = {
       ),
     mergeValues: (from, to) => (from === true ? true : Math.max(from, to)),
     resultToName: (gen, items) => gen.var("items", items),
+    assignResult: (gen, name, items) => (gen.assign(name, items), name),
   }),
 }
 
-export function evaluatedPropsToName(gen: CodeGen, ps?: EvaluatedProperties | Name): Name {
-  if (ps === true || ps instanceof Name) return gen.var("props", ps)
+export function evaluatedPropsToName(gen: CodeGen, ps?: EvaluatedProperties): Name {
+  if (ps === true) return gen.var("props", true)
   const props = gen.var("props", emptyHash(gen))
   if (ps !== undefined) setEvaluated(gen, props, ps)
   return props
+}
+
+function assignEvaluatedProps(gen: CodeGen, props: Name, ps: EvaluatedProperties | Name): Name {
+  if (ps === true || ps instanceof Name) {
+    gen.assign(props, ps)
+  } else {
+    gen.assign(props, emptyHash(gen))
+    setEvaluated(gen, props, ps)
+  }
+  return ps instanceof SharedPropsName ? new SharedPropsName(props.str) : props
 }
 
 export function sharedPropsName(gen: CodeGen): SharedPropsName {

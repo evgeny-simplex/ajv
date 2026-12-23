@@ -34,6 +34,7 @@ const def: CodeKeywordDefinition = {
     const schValid = gen.name("_valid")
     validateIf()
     cxt.reset()
+    cxt.declareEvaluated()
 
     if (hasThen && hasElse) {
       const ifClause = gen.let("ifClause")
