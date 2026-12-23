@@ -1,11 +1,13 @@
 "use strict"
 
 const path = require("path")
+const fs = require("fs")
 
 const builds = process.env.BUILDS || path.resolve(__dirname, "../../../builds")
 const configs = [
   ["master", "m", false],
   ["jason", "j", true],
+  ...(fs.existsSync(path.join(builds, "p")) ? [["p", "p", true]] : []),
   ["head", "h", true],
 ]
 
@@ -59,9 +61,60 @@ for (const [name, [cls, schema]] of Object.entries(asyncSchemas)) {
   asyncProbes[`${name}: compiles`] = (lib, opts) => typeof new lib[cls](opts).compile(schema)
 }
 
+const inliningProbes = {}
+for (const inlineRefs of [true, false, 1]) {
+  inliningProbes[`macro $dynamicRef in a target of another resource, inlineRefs ${inlineRefs}: ["a", 5] (expected [true,false])`] =
+    (lib, opts) => {
+      const ajv = new lib.Ajv2020({...opts, inlineRefs})
+      ajv.addKeyword({keyword: "itemRef", macro: () => ({$dynamicRef: "#item"})})
+      ajv.addSchema({
+        $id: "https://example.com/lib",
+        $defs: {item: {$dynamicAnchor: "item", type: "string"}, check: {itemRef: true}},
+      })
+      const v = ajv.compile({
+        $id: "https://example.com/main",
+        $defs: {item: {$anchor: "item", type: "number"}},
+        $ref: "lib#/$defs/check",
+      })
+      return [v("a"), v(5)]
+    }
+  inliningProbes[`macro $ref in a target of another resource, inlineRefs ${inlineRefs}: ["a", 5] (expected [true,false])`] =
+    (lib, opts) => {
+      const ajv = new lib.Ajv2020({...opts, inlineRefs})
+      ajv.addKeyword({keyword: "itemRef", macro: () => ({$ref: "#item"})})
+      ajv.addSchema({
+        $id: "https://example.com/lib",
+        $defs: {item: {$anchor: "item", type: "string"}, check: {itemRef: true}},
+      })
+      const v = ajv.compile({
+        $id: "https://example.com/main",
+        $defs: {item: {$anchor: "item", type: "number"}},
+        $ref: "lib#/$defs/check",
+      })
+      return [v("a"), v(5)]
+    }
+  inliningProbes[`custom keyword in a target of another resource, inlineRefs ${inlineRefs}: keys of dynamicAnchors`] =
+    (lib, opts) => {
+      const seen = []
+      const ajv = new lib.Ajv2020({...opts, inlineRefs})
+      ajv.addKeyword({
+        keyword: "probeScope",
+        schemaType: "boolean",
+        validate(_schema, _data, _parent, cxt) {
+          seen.push(Object.keys(cxt.dynamicAnchors))
+          return true
+        },
+      })
+      ajv.addSchema({$id: "https://example.com/other", $dynamicAnchor: "m", $defs: {leaf: {probeScope: true}}})
+      ajv.compile({$id: "https://example.com/main", $ref: "other#/$defs/leaf"})({})
+      return seen
+    }
+}
+
 const probes = {
   ...rootProbes,
   ...asyncProbes,
+  ...inliningProbes,
   "custom keyword in a $ref target of another resource with a dynamic anchor: keys of dynamicAnchors"(
     lib,
     opts
