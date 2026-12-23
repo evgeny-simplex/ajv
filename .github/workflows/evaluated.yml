@@ -23,6 +23,8 @@ jobs:
         node-version: ${{ fromJSON((github.event_name == 'push' || inputs.matrix) && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
@@ -30,6 +32,9 @@ jobs:
       - run: git submodule update --init
       - run: npm run build
       - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: node scripts/evaluated/coverage.js
 
   master:
     runs-on: ubuntu-latest
