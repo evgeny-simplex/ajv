@@ -7,21 +7,44 @@ on:
 jobs:
   coverage:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: es2018
+            node: 22.x
+            tsc: ""
+          - name: es2018-node18
+            node: 18.x
+            tsc: ""
+          - name: sourcemap
+            node: 22.x
+            tsc: "--sourceMap"
+          - name: es2020
+            node: 22.x
+            tsc: "--target ES2020"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22.x
+          node-version: ${{ matrix.node }}
       - run: npm install
       - run: git submodule update --init
-      - run: npm run build
+      - name: build
+        run: |
+          rm -rf dist
+          npx tsc ${{ matrix.tsc }}
+          cp -r lib/refs dist
+          rm dist/refs/json-schema-2019-09/index.ts dist/refs/json-schema-2020-12/index.ts dist/refs/jtd-schema.ts
+      - name: package size
+        run: npm pack --dry-run --json --ignore-scripts | node -e 'const [p] = JSON.parse(require("fs").readFileSync(0, "utf8")); console.log(JSON.stringify({size: p.size, unpackedSize: p.unpackedSize, entryCount: p.entryCount}))'
       - run: npm run json-tests
       - run: npm link
       - run: npm link --legacy-peer-deps ajv
-      - run: npx nyc --reporter=text --reporter=json-summary --reporter=json --reporter=lcov npm run test-spec
+      - run: npx nyc --reporter=text-summary --reporter=json-summary --reporter=json --reporter=lcov npm run test-spec
         env:
           AJV_FULL_TEST: "true"
       - uses: actions/upload-artifact@v4
         with:
-          name: coverage
+          name: coverage-${{ matrix.name }}
           path: coverage
