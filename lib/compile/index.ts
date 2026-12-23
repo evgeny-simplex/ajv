@@ -255,8 +255,7 @@ export function resolveRef(
 }
 
 function inlineOrCompile(this: Ajv, sch: SchemaEnv, forceCompile = false): AnySchema | SchemaEnv {
-  const canInline = !this.opts.fullDynamicRefs || inlineRef(sch.schema, true)
-  if (!forceCompile && canInline && inlineRef(sch.schema, this.opts.inlineRefs)) return sch.schema
+  if (!forceCompile && inlineRef(sch.schema, this.opts.inlineRefs)) return sch.schema
   return sch.validate ? sch : compileSchema.call(this, sch)
 }
 
