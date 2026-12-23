@@ -42,3 +42,21 @@ jobs:
         run: bash scripts/codegen-strings/builds.sh
       - name: generated code of master and head
         run: node scripts/codegen-strings/identity.js
+      - name: ajv-errors tests with master and head
+        run: bash scripts/codegen-strings/plugins.sh
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master and head
+        run: bash scripts/codegen-strings/builds.sh
+      - name: compilation time of master and head
+        run: node --expose-gc scripts/codegen-strings/bench.js 15

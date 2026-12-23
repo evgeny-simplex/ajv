@@ -81,22 +81,38 @@ function options(set) {
   return {...base, ...set, code: {...base.code, ...set.code}}
 }
 
+function defaultOptions(set) {
+  return {...base, ...set, code: {...set.code}}
+}
+
+function create(lib, c, opts) {
+  const ajv = new lib[c.cls](opts)
+  for (const schema of c.deps || []) ajv.addSchema(schema)
+  if (c.schema !== undefined && JSON.stringify(c.schema).includes("localhost:1234")) {
+    for (const remote of remotes) {
+      try {
+        ajv.addSchema(remote.schema, remote.uri)
+      } catch (e) {
+        continue
+      }
+    }
+  }
+  return {ajv, validate: c.meta ? ajv.getSchema(c.meta) : ajv.compile(c.schema)}
+}
+
+function compiled(lib, c, opts) {
+  try {
+    return String(create(lib, c, opts).validate)
+  } catch (e) {
+    return `compile error: ${e.message}`
+  }
+}
+
 function generate(lib, c, opts) {
   let ajv
   let validate
   try {
-    ajv = new lib[c.cls](opts)
-    for (const schema of c.deps || []) ajv.addSchema(schema)
-    if (c.schema !== undefined && JSON.stringify(c.schema).includes("localhost:1234")) {
-      for (const remote of remotes) {
-        try {
-          ajv.addSchema(remote.schema, remote.uri)
-        } catch (e) {
-          continue
-        }
-      }
-    }
-    validate = c.meta ? ajv.getSchema(c.meta) : ajv.compile(c.schema)
+    ;({ajv, validate} = create(lib, c, opts))
   } catch (e) {
     return `compile error: ${e.message}`
   }
@@ -116,32 +132,43 @@ function firstDifference(a, b) {
 
 const master = load(path.join(builds, "m"))
 const head = load(path.join(builds, "h"))
-let total = 0
-let identical = 0
-let errors = 0
-const differences = []
-for (const c of cases) {
-  for (const [index, set] of optionSets.entries()) {
-    const expected = generate(master, c, options(set))
-    const actual = generate(head, c, options(set))
-    total++
-    if (/^(compile|standalone) error/.test(expected)) errors++
-    if (actual === expected) identical++
-    else if (differences.length < 10) {
-      differences.push({case: c.name, optionSet: index, ...firstDifference(expected, actual)})
+
+function compare(title, run) {
+  let total = 0
+  let identical = 0
+  const errors = {}
+  const differences = []
+  for (const c of cases) {
+    for (const [index, set] of optionSets.entries()) {
+      const expected = run(master, c, set)
+      const actual = run(head, c, set)
+      total++
+      const error = /^(compile|standalone) error: [^\n]{0,60}/.exec(expected)
+      if (error) errors[error[0]] = (errors[error[0]] || 0) + 1
+      if (actual === expected) identical++
+      else if (differences.length < 10) {
+        differences.push({case: c.name, optionSet: index, ...firstDifference(expected, actual)})
+      }
     }
   }
+  const errorCount = Object.values(errors).reduce((a, b) => a + b, 0)
+  console.log(`\n${title}`)
+  console.log(`comparisons: ${total}, identical: ${identical}, different: ${total - identical}`)
+  console.log(`outputs of master with a compile or standalone error: ${errorCount}`)
+  for (const [message, count] of Object.entries(errors).sort((a, b) => b[1] - a[1])) {
+    console.log(`  ${count} ${message}`)
+  }
+  for (const d of differences) console.log(JSON.stringify(d, null, 2))
+  if (identical !== total) process.exitCode = 1
 }
 
 const withCommentEnd = cases.filter((c) => JSON.stringify(c.schema || {}).includes("*/")).length
 console.log(`cases: ${cases.length} schemas x ${optionSets.length} option sets`)
 console.log(`schemas with "*/": ${withCommentEnd}`)
-console.log(`outputs of master with a compile or standalone error: ${errors}`)
-console.log(`comparisons: ${total}`)
-console.log(`identical: ${identical}`)
-console.log(`different: ${total - identical}`)
-for (const d of differences) console.log(JSON.stringify(d, null, 2))
-if (identical !== total) process.exitCode = 1
+compare("standalone code, code.source: true", (lib, c, set) => generate(lib, c, options(set)))
+compare("validation function, code.source omitted", (lib, c, set) =>
+  compiled(lib, c, defaultOptions(set))
+)
 
 const id = "https://example.com/*/x/*"
 const idCase = {name: "$id with */", cls: "Ajv", schema: {$id: id, type: "number"}}
