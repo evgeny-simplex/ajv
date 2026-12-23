@@ -4,16 +4,70 @@ on:
   push:
     branches: [ep/evaluated-tracking-ci]
   workflow_dispatch:
+    inputs:
+      rounds:
+        description: benchmark rounds
+        type: string
+        default: "7"
+      matrix:
+        description: test on Node.js 18, 20, 22 and 24
+        type: boolean
+        default: true
 
 jobs:
-  probes:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON((github.event_name == 'push' || inputs.matrix) && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  master:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: new tests on master
+        run: bash scripts/evaluated/master.sh
+
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
           node-version: 22.x
       - run: npm install
-      - run: npm run build
+      - run: git submodule update --init
+      - name: build master and head
+        run: bash scripts/evaluated/builds.sh
       - name: probes on master
-        run: node scripts/evaluated/probes.js
+        run: node scripts/evaluated/probes.js ../builds/master
+      - name: probes on head
+        run: node scripts/evaluated/probes.js ../builds/head
+      - name: generated code against master
+        run: node scripts/evaluated/bytes.js
+      - name: benchmark
+        run: node scripts/evaluated/bench.js ${{ inputs.rounds || '7' }} | tee bench.md
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: |
+            bench.md
+            bench.json
