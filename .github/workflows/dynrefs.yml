@@ -52,6 +52,8 @@ jobs:
         run: node scripts/dynrefs/identity.js
       - name: bundle sizes
         run: bash scripts/dynrefs/bundles.sh
+      - name: v8 object modes
+        run: node --allow-natives-syntax scripts/dynrefs/v8-modes.js
       - name: probes
         run: node scripts/dynrefs/probes.js
       - name: benchmark
