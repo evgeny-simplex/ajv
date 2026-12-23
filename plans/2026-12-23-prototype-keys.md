@@ -36,15 +36,17 @@ of `Object.prototype`.
 |---|---|
 | lib/compile/util.ts | `emptyHash(gen)`: code `Object.create(obj)`, with `obj = Object.create(null)` in the external scope; the tracker of evaluated properties created with it at its three creation sites |
 | lib/vocabularies/validation/uniqueItems.ts | the index of seen items created with `emptyHash` when the item types include `string`; `{}` for number, integer, boolean and null items |
-| lib/compile/util.ts, lib/vocabularies/core/ref.ts | `copyEvaluatedProps(gen, ps)`: the evaluated properties of a called function, read at run time, are copied into an object created with `emptyHash` before they become the tracker, so that the record of the called function is kept unchanged by validation |
-| lib/vocabularies/applicator/patternProperties.ts | the tracker created only when evaluated properties are tracked (option `unevaluated`), so that the code for draft-07 is unchanged |
+| lib/compile/index.ts | the static record of evaluated properties, `validate.evaluated.props`, created without a prototype, also in standalone code |
+| lib/compile/util.ts, lib/vocabularies/core/ref.ts | `sharedEvaluatedProps(gen, ps)`: the variable that holds the evaluated properties of a called function, read at run time, is marked as shared at compile time |
+| lib/compile/util.ts | `writableProps(gen, props)`: before properties are added to a shared variable in `mergeNames` and `mergeToName`, its value is copied into an object created with `emptyHash`, so that the record of the called function is kept unchanged by validation |
+| lib/vocabularies/applicator/patternProperties.ts | `copySharedProps(gen, props)`: an object in a shared variable copied before the loop that records matching properties; the tracker created only when evaluated properties are tracked (option `unevaluated`), so that the code for draft-07 is unchanged |
 | lib/vocabularies/format/format.ts | with `$data`, the formats object of standalone code is a copy without a prototype, created once in the module scope |
 | lib/runtime/equal.ts | the checks of `equal` of `fast-deep-equal` 3.1.3, with all keys compared before the values; for different constructors of two arrays or of two other objects, a RegExp, or a `valueOf` or `toString` other than that of `Object.prototype`, `equalByPrototype` reads these members from the prototypes; objects without a prototype compared by their properties |
 | lib/compile/resolve.ts | `equal` imported from lib/runtime/equal.ts |
 | package.json | `fast-deep-equal` removed from dependencies |
 | docs/options.md | `ownProperties`: the option also restricts the presence checks of keywords to own properties, except for a property with a `default` with the option `useDefaults` |
 | spec/issues/prototype_named_keys.spec.ts | each site with every `Object.prototype` member name as a data key; equality of values other than JSON |
-| spec/issues/referenced_evaluated_properties.spec.ts | the record of evaluated properties of a schema referenced by `$ref` and by `$dynamicRef`, before and after a validation that evaluates more properties |
+| spec/issues/referenced_evaluated_properties.spec.ts | the record of evaluated properties of a schema referenced by `$ref` and by `$dynamicRef`, before and after a validation that evaluates more properties with `if`, `then`, `properties`, `patternProperties`, `anyOf` and `allOf` |
 
 Equality results are unchanged for objects without own `constructor`, `valueOf` and `toString` properties, such as
 Dates, RegExps, boxed values, typed arrays and class instances.
@@ -54,8 +56,16 @@ flowchart LR
   key["data key: toString"] --> map{"map created with"}
   map -- "{} (before)" --> proto["Object.prototype.toString found"] --> wrong["key treated as evaluated or seen"]
   map -- "Object.create(obj) (after)" --> own["only entries set by validation"] --> right["key evaluated or seen only when recorded"]
-  record["record of a called function: validate.evaluated.props"] -- "Object.assign into Object.create(obj) (after)" --> own
   formats["ajv-formats object in standalone code"] -- "Object.assign into Object.create(null) (after)" --> added["only formats of ajv-formats found"]
+```
+
+```mermaid
+flowchart TD
+  call["$ref to a schema being compiled, $dynamicRef, $recursiveRef"] --> read["props = validate.evaluated.props, marked as shared"]
+  record["static record, created without a prototype"] -.-> read
+  read --> next{"next use of props"}
+  next -- "unevaluatedProperties reads props[key]" --> done["record read without a copy"]
+  next -- "mergeNames, mergeToName, patternProperties add properties" --> copy["props = Object.assign(Object.create(obj), props)"] --> write["properties added to the copy"]
 ```
 
 ```mermaid
