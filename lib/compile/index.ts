@@ -252,7 +252,9 @@ export function resolveRef(
   if (_sch === undefined) return
   if (forceCompile) return inlineOrCompile.call(this, _sch, true)
   if (!this.opts.fullDynamicRefs) return (root.refs[ref] = inlineOrCompile.call(this, _sch))
-  return inlineOrCompile.call(this, _sch, normalizeId(_sch.baseId) !== normalizeId(baseId))
+  const resource = _sch.root.resources?.get(normalizeId(_sch.baseId))
+  const otherResource = normalizeId(_sch.baseId) !== normalizeId(baseId)
+  return inlineOrCompile.call(this, _sch, otherResource || !!resource?.anchors.size)
 }
 
 function inlineOrCompile(this: Ajv, sch: SchemaEnv, forceCompile = false): AnySchema | SchemaEnv {
