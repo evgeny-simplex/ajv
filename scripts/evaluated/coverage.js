@@ -17,8 +17,11 @@ for (const file of git("diff", "--name-only", base, "HEAD", "--", "lib").split("
   changed[file] = lines
 }
 
-for (const record of fs.readFileSync("coverage/lcov.info", "utf8").split("end_of_record")) {
+const records = fs.readFileSync("coverage/lcov.info", "utf8").split("end_of_record")
+console.log(`changed files: ${Object.keys(changed).join(", ")}; lcov records: ${records.length}`)
+for (const record of records) {
   const source = /^SF:(.*)$/m.exec(record)
+  if (source && /util\.(ts|js)$/.test(source[1])) console.log(`record ${source[1]}`)
   const file = source && Object.keys(changed).find((f) => source[1].endsWith(f))
   if (!file) continue
   const lines = changed[file]
