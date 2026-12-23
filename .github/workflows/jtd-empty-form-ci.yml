@@ -1,0 +1,52 @@
+name: jtd-empty-form-ci
+
+on:
+  push:
+    branches: [ep/jtd-empty-form-ci]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18.x, 20.x, 22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  codegen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: e504feba51ce49228bc5ff6ac3e6eed8441a3b30
+          path: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+        working-directory: master
+      - run: npm run build
+        working-directory: master
+      - run: npm install
+        working-directory: branch
+      - run: npm run build
+        working-directory: branch
+      - run: node branch/.github/jtd-codegen.cjs master branch results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: codegen
+          path: results
