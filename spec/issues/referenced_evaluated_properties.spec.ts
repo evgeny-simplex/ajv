@@ -67,6 +67,12 @@ describe("evaluated properties of a referenced schema", function () {
         anyOf: [{patternProperties: {"^x": true}}],
         unevaluatedProperties: false,
       },
+      {
+        type: "object",
+        anyOf: [{$ref: "#"}],
+        patternProperties: {"^x": true},
+        unevaluatedProperties: false,
+      },
       {type: "object", allOf: [{properties: {x: true}}, {$ref: "#"}], unevaluatedProperties: false},
     ]
     for (const p of schemas) {
