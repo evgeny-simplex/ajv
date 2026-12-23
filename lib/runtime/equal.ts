@@ -1,7 +1,35 @@
 // https://github.com/ajv-validator/ajv/issues/889
-import * as equal from "fast-deep-equal"
 
-type Equal = typeof equal & {code: string}
-;(equal as Equal).code = 'require("ajv/dist/runtime/equal").default'
+export default function equal(a: any, b: any): boolean {
+  if (a === b) return true
+  if (a && b && typeof a == "object" && typeof b == "object") {
+    const protoA: object | null = Object.getPrototypeOf(a)
+    const protoB: object | null = Object.getPrototypeOf(b)
+    if (protoA === null || protoB === null) return protoA === protoB && equalProperties(a, b)
+    if (protoA.constructor !== protoB.constructor) return false
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return false
+      for (let i = a.length; i-- !== 0; ) if (!equal(a[i], b[i])) return false
+      return true
+    }
+    if (protoA.constructor === RegExp) return a.source === b.source && a.flags === b.flags
+    if (protoA.valueOf !== Object.prototype.valueOf) {
+      return protoA.valueOf.call(a) === protoB.valueOf.call(b)
+    }
+    if (protoA.toString !== Object.prototype.toString) {
+      return protoA.toString.call(a) === protoB.toString.call(b)
+    }
+    return equalProperties(a, b)
+  }
+  return a !== a && b !== b
+}
 
-export default equal as Equal
+function equalProperties(a: any, b: any): boolean {
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length) return false
+  for (const key of keys) if (!Object.prototype.hasOwnProperty.call(b, key)) return false
+  for (const key of keys) if (!equal(a[key], b[key])) return false
+  return true
+}
+
+equal.code = 'require("ajv/dist/runtime/equal").default'
