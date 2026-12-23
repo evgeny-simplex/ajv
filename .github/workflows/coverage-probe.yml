@@ -1,0 +1,32 @@
+name: coverage-probe
+
+on:
+  push:
+    branches: [ep/coverage-probe-ci]
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run json-tests
+      - run: npm link
+      - run: npm link --legacy-peer-deps ajv
+      - run: npx nyc --reporter=text-summary --reporter=json-summary --reporter=json npm run test-spec
+        env:
+          AJV_FULL_TEST: "true"
+          TS_NODE_COMPILER_OPTIONS: '{"allowJs":false}'
+          TS_NODE_TRANSPILE_ONLY: "true"
+      - run: cp -r coverage results/coverage
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe
+          path: results
