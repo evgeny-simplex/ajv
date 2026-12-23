@@ -53,6 +53,17 @@ for (const build of fs.readdirSync(builds)) {
     })
     console.log(`${title}\n  ${results.join(", ")}`)
   }
+  try {
+    const validate = new Ajv2020({strict: false}).compile({
+      type: "object",
+      anyOf: [{required: ["a"], patternProperties: {"^x-": true}}, {}],
+      patternProperties: {"^y-": true},
+      unevaluatedProperties: false,
+    })
+    console.log(`patternProperties after anyOf with a failed first branch, {"y-1": 1}: ${validate({"y-1": 1})}`)
+  } catch (e) {
+    console.log(`patternProperties after anyOf with a failed first branch, {"y-1": 1}: ${e}`)
+  }
   const ajv = new Ajv2020({strict: false, code: {lines: true}})
   const validate = ajv.compile({
     type: "object",

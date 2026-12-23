@@ -89,34 +89,41 @@ const create = {
   shared: "Object.create(proto)",
 }
 
+const trackerCode = (variant) => `
+  var props = ${create[variant]};
+  props.a = true;
+  props.b = true;
+  for (var key in data) if (key.charCodeAt(0) === 120) props[key] = true;
+  for (var key1 in data) if (!props[key1]) return false;
+  return true;`
+
+const uniqueCode = (variant) =>
+  variant === "map"
+    ? `
+  var indices = new Map();
+  for (var i = data.length; i--; ) {
+    var item = data[i];
+    if (typeof indices.get(item) == "number") return false;
+    indices.set(item, i);
+  }
+  return true;`
+    : `
+  var indices = ${create[variant]};
+  for (var i = data.length; i--; ) {
+    var item = data[i];
+    if (typeof indices[item] == "number") return false;
+    indices[item] = i;
+  }
+  return true;`
+
 exports.micro = {
-  tracker: {
-    data: patternData,
-    code: (map) => `
-      var props = ${map};
-      props.a = true;
-      props.b = true;
-      for (var key in data) if (key.charCodeAt(0) === 120) props[key] = true;
-      for (var key1 in data) if (!props[key1]) return false;
-      return true;`,
-  },
-  unique: {
-    data: strings,
-    code: (map) => `
-      var indices = ${map};
-      for (var i = data.length; i--; ) {
-        var item = data[i];
-        if (typeof indices[item] == "number") return false;
-        indices[item] = i;
-      }
-      return true;`,
-  },
+  tracker: {data: patternData, code: trackerCode},
+  uniqueStrings: {data: strings, code: uniqueCode},
+  uniqueNumbers: {data: numbers, code: uniqueCode},
 }
 
 exports.microFunction = (workload, variant) => {
   const proto = Object.create(null)
-  const body = exports.micro[workload].code(create[variant])
+  const body = exports.micro[workload].code(variant)
   return new Function("proto", `return function (data) {${body}}`)(proto)
 }
-
-exports.microVariants = Object.keys(create)

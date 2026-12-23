@@ -35,6 +35,24 @@ jobs:
       - run: npm run build
       - run: npm run test-ci
 
+  test-equality:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ep/prototype-keys-equality
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
   master:
     runs-on: ubuntu-latest
     steps:

@@ -6,6 +6,8 @@ builds="$(dirname "$root")/builds"
 declare -A commits=(
   [master]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
   [head]="$(git -C "$root" rev-parse HEAD)"
+  [create]=640e8e7bfa579ced6d6d839ac9902ff35a7976df
+  [equality]="$(git -C "$root" rev-parse origin/ep/prototype-keys-equality)"
 )
 
 for spec in ${EXTRA_BUILDS:-}; do

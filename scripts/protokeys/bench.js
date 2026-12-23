@@ -9,8 +9,8 @@ const rounds = Number(process.argv[2] || 7)
 const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 
-const buildNames = fs.readdirSync(builds).sort((a, b) => (a === "master" ? -1 : b === "master" ? 1 : 0))
-const microNames = workloads.microVariants.map((v) => `micro:${v}`)
+const order = ["master", "head", "create", "equality"]
+const buildNames = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
 
 const groups = [
   {
@@ -21,14 +21,26 @@ const groups = [
     comparisons: buildNames.slice(1).map((name) => [name, "master"]),
   },
   {
-    title: "Generated-code pattern of each map (calls/s)",
-    configs: microNames,
-    workloads: Object.keys(workloads.micro),
+    title: "Tracker pattern (calls/s)",
+    configs: ["micro:literal", "micro:create", "micro:shared"],
+    workloads: ["tracker"],
     target: (config) => config,
     comparisons: [
       ["micro:create", "micro:literal"],
       ["micro:shared", "micro:literal"],
       ["micro:shared", "micro:create"],
+    ],
+  },
+  {
+    title: "uniqueItems index pattern (calls/s)",
+    configs: ["micro:literal", "micro:create", "micro:shared", "micro:map"],
+    workloads: ["uniqueStrings", "uniqueNumbers"],
+    target: (config) => config,
+    comparisons: [
+      ["micro:create", "micro:literal"],
+      ["micro:shared", "micro:literal"],
+      ["micro:map", "micro:literal"],
+      ["micro:map", "micro:shared"],
     ],
   },
 ]
