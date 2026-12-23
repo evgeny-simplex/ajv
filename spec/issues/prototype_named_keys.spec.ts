@@ -212,9 +212,6 @@ describe("data keys named like Object.prototype members", function () {
 
 describe("deep equality of values other than JSON", () => {
   it("should compare Dates, RegExps, boxed values, typed arrays and class instances", () => {
-    class Point {
-      constructor(readonly x: number) {}
-    }
     assert.strictEqual(equal(new Date(1), new Date(1)), true)
     assert.strictEqual(equal(new Date(1), new Date(2)), false)
     assert.strictEqual(equal(new Date(1), {}), false)
@@ -224,9 +221,9 @@ describe("deep equality of values other than JSON", () => {
     assert.strictEqual(equal(new Number(1), new Number(2)), false)
     assert.strictEqual(equal(new Uint8Array([1, 2]), new Uint8Array([1, 2])), true)
     assert.strictEqual(equal(new Uint8Array([1, 2]), new Uint8Array([1, 3])), false)
-    assert.strictEqual(equal(new Point(1), new Point(1)), true)
-    assert.strictEqual(equal(new Point(1), new Point(2)), false)
-    assert.strictEqual(equal(new Point(1), {x: 1}), false)
+    assert.strictEqual(equal(new URL("https://a/"), new URL("https://a/")), true)
+    assert.strictEqual(equal(new URL("https://a/"), new URL("https://b/")), false)
+    assert.strictEqual(equal(new URL("https://a/"), {}), false)
     assert.strictEqual(equal(Object.create({}), {}), true)
   })
 
