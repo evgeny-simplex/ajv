@@ -22,24 +22,24 @@ const groups = [
   },
   {
     title: "Tracker pattern (calls/s)",
-    configs: ["micro:literal", "micro:create", "micro:shared"],
+    configs: ["micro:literal", "micro:create", "micro:shared", "micro:fast"],
     workloads: ["tracker"],
     target: (config) => config,
     comparisons: [
       ["micro:create", "micro:literal"],
       ["micro:shared", "micro:literal"],
-      ["micro:shared", "micro:create"],
+      ["micro:fast", "micro:shared"],
     ],
   },
   {
     title: "uniqueItems index pattern (calls/s)",
-    configs: ["micro:literal", "micro:create", "micro:shared", "micro:map"],
+    configs: ["micro:literal", "micro:create", "micro:shared", "micro:fast", "micro:map"],
     workloads: ["uniqueStrings", "uniqueNumbers"],
     target: (config) => config,
     comparisons: [
       ["micro:create", "micro:literal"],
       ["micro:shared", "micro:literal"],
-      ["micro:map", "micro:literal"],
+      ["micro:fast", "micro:shared"],
       ["micro:map", "micro:shared"],
     ],
   },

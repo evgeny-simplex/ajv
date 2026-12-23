@@ -87,6 +87,7 @@ const create = {
   literal: "{}",
   create: "Object.create(null)",
   shared: "Object.create(proto)",
+  fast: "Object.create(protoFast)",
 }
 
 const trackerCode = (variant) => `
@@ -124,6 +125,7 @@ exports.micro = {
 
 exports.microFunction = (workload, variant) => {
   const proto = Object.create(null)
+  const protoFast = Object.setPrototypeOf({}, null)
   const body = exports.micro[workload].code(variant)
-  return new Function("proto", `return function (data) {${body}}`)(proto)
+  return new Function("proto", "protoFast", `return function (data) {${body}}`)(proto, protoFast)
 }
