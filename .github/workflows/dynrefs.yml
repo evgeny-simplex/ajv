@@ -54,6 +54,8 @@ jobs:
         run: bash scripts/dynrefs/bundles.sh
       - name: probes
         run: node scripts/dynrefs/probes.js
+      - name: generated code
+        run: node scripts/dynrefs/code.js
       - name: benchmark
         if: ${{ inputs.bench }}
         run: node scripts/dynrefs/bench.js ${{ inputs.rounds }} | tee bench.md
