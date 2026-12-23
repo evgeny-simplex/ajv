@@ -37,8 +37,31 @@ for (const [name, [cls, properties]] of Object.entries(roots)) {
     })
 }
 
+const asyncSchemas = {
+  "async root with $dynamicAnchor, no dynamic reference": ["Ajv2020", {$async: true, $dynamicAnchor: "a"}],
+  "async root with $recursiveAnchor, no dynamic reference": ["Ajv2019", {$async: true, $recursiveAnchor: true}],
+  "unreferenced async subschema with $dynamicAnchor": [
+    "Ajv2020",
+    {$defs: {x: {$async: true, $dynamicAnchor: "a"}}, type: "string"},
+  ],
+  "pointer $dynamicRef to an async subschema": [
+    "Ajv2020",
+    {$async: true, $defs: {x: {$async: true, type: "string"}}, $dynamicRef: "#/$defs/x"},
+  ],
+  "async root with $recursiveRef '#'": [
+    "Ajv2019",
+    {$async: true, properties: {child: {$recursiveRef: "#"}}},
+  ],
+}
+
+const asyncProbes = {}
+for (const [name, [cls, schema]] of Object.entries(asyncSchemas)) {
+  asyncProbes[`${name}: compiles`] = (lib, opts) => typeof new lib[cls](opts).compile(schema)
+}
+
 const probes = {
   ...rootProbes,
+  ...asyncProbes,
   "custom keyword in a $ref target of another resource with a dynamic anchor: keys of dynamicAnchors"(
     lib,
     opts
