@@ -29,7 +29,10 @@ const cases = [
   [{properties: {name: {type: "string"}}, additionalProperties: true}, '{"__proto__": 1, "name": "Alice"}'],
 ]
 
-function describe(res) {
+function describe(res, parse) {
+  if (typeof res != "object" || res === null) {
+    return JSON.stringify({result: res, message: parse && parse.message})
+  }
   return JSON.stringify({
     prototypeIsObjectPrototype: Object.getPrototypeOf(res) === Object.prototype,
     ownKeys: Reflect.ownKeys(res),
@@ -44,5 +47,8 @@ console.log("\nparsed objects with a __proto__ key:")
 for (const [schema, json] of cases) {
   console.log(`  ${JSON.stringify(schema)} ${json}`)
   console.log(`    JSON.parse ${describe(JSON.parse(json))}`)
-  for (const b of names) console.log(`    ${b.padEnd(10)} ${describe(parser(b, schema)(json))}`)
+  for (const b of names) {
+    const parse = parser(b, schema)
+    console.log(`    ${b.padEnd(10)} ${describe(parse(json), parse)}`)
+  }
 }
