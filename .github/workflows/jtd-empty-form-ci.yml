@@ -44,6 +44,7 @@ jobs:
         working-directory: branch
       - run: npm run build
         working-directory: branch
+      - run: node branch/.github/jtd-probe.cjs master branch
       - run: node branch/.github/jtd-codegen.cjs master branch results
       - uses: actions/upload-artifact@v4
         if: always()
