@@ -204,7 +204,9 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
 }
 
 function propsWithoutPrototype(ps?: EvaluatedProperties): EvaluatedProperties | undefined {
-  return typeof ps == "object" ? Object.assign(Object.create(null), ps) : ps
+  if (typeof ps != "object") return ps
+  const hash: {[K in string]?: true} = Object.create(null)
+  return Object.assign(hash, ps)
 }
 
 function evaluatedCode(evaluated: Evaluated): Code {
