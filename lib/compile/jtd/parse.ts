@@ -140,6 +140,18 @@ function parseValues(cxt: ParseCxt): void {
   parseToken(cxt, "{")
   gen.assign(data, _`{}`)
   parseItems(cxt, "}", () => parseKeyValue(cxt, schema.values))
+  restorePrototype(cxt)
+}
+
+function restorePrototype({gen, data}: ParseCxt): void {
+  const proto = _`Object.getPrototypeOf(${data})`
+  gen.if(_`${proto} !== Object.prototype`, () => {
+    const p = gen.const("proto", proto)
+    gen.code(_`Object.setPrototypeOf(${data}, Object.prototype)`)
+    gen.code(
+      _`Object.defineProperty(${data}, "__proto__", {value: ${p}, writable: true, enumerable: true, configurable: true})`
+    )
+  })
 }
 
 function parseItems(cxt: ParseCxt, endToken: string, block: () => void): void {
@@ -231,6 +243,7 @@ function parseSchemaProperties(cxt: ParseCxt, discriminator?: string): void {
     }
     gen.endIf()
   })
+  if (additionalProperties) restorePrototype(cxt)
   if (properties) {
     const hasProp = hasPropFunc(gen)
     const allProps: Code = and(
