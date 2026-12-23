@@ -1,0 +1,66 @@
+name: dynrefs
+
+on:
+  push:
+    branches: [ep/dynamic-refs-perf-ci, ep/dynamic-refs-perf-exp]
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: run the benchmark
+        type: boolean
+        default: false
+      rounds:
+        description: benchmark rounds
+        type: string
+        default: "7"
+      matrix:
+        description: test on Node.js 18, 20, 22 and 24
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(inputs.matrix && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master, fix/full-dynamic-refs and head
+        run: bash scripts/dynrefs/builds.sh
+      - name: off-path identity
+        run: node scripts/dynrefs/identity.js
+      - name: bundle sizes
+        run: bash scripts/dynrefs/bundles.sh
+      - name: probes
+        run: node scripts/dynrefs/probes.js
+      - name: benchmark
+        if: ${{ inputs.bench }}
+        run: node scripts/dynrefs/bench.js ${{ inputs.rounds }} | tee bench.md
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.bench }}
+        with:
+          name: bench
+          path: |
+            bench.md
+            bench.json
