@@ -1,0 +1,84 @@
+name: branches
+
+on:
+  push:
+    branches: [ep/evaluated-branches-ci]
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: benchmark rounds
+        type: string
+        default: "11"
+      extra:
+        description: extra builds, as name=commit separated by spaces
+        type: string
+        default: ""
+      matrix:
+        description: test on Node.js 18, 20, 22 and 24
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON((github.event_name == 'push' || inputs.matrix) && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: |
+          git worktree add --detach ../base 77ac95ab76808cebde418db786448e13d21132dc
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          node scripts/evaluated/coverage.js
+
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: new tests on ep/prototype-keys
+        run: bash scripts/evaluated/master.sh
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build base, head and extra builds
+        run: bash scripts/evaluated/builds.sh
+        env:
+          EXTRA_BUILDS: ${{ inputs.extra }}
+      - name: generated code against base
+        run: node scripts/evaluated/bytes.js
+      - name: benchmark
+        run: node scripts/evaluated/bench.js ${{ inputs.rounds || '11' }} | tee bench.md
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: |
+            bench.md
+            bench.json
