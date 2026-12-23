@@ -46,10 +46,9 @@ function equalProperties(a: any, b: any): boolean {
   const keys = Object.keys(a)
   let i = keys.length
   if (i !== Object.keys(b).length) return false
-  while (i-- !== 0) {
-    const key = keys[i]
-    if (!Object.prototype.hasOwnProperty.call(b, key) || !equal(a[key], b[key])) return false
-  }
+  while (i-- !== 0) if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false
+  i = keys.length
+  while (i-- !== 0) if (!equal(a[keys[i]], b[keys[i]])) return false
   return true
 }
 
