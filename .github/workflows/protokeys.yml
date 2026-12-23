@@ -1,0 +1,74 @@
+name: protokeys
+
+on:
+  push:
+    branches: [ep/prototype-keys-ci]
+  workflow_dispatch:
+    inputs:
+      rounds:
+        description: benchmark rounds
+        type: string
+        default: "7"
+      extra:
+        description: extra builds, as name=commit separated by spaces
+        type: string
+        default: ""
+      matrix:
+        description: test on Node.js 18, 20, 22 and 24
+        type: boolean
+        default: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON((github.event_name == 'push' || inputs.matrix) && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  master:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: new tests on master
+        run: bash scripts/protokeys/master.sh
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master, head and extra builds
+        run: bash scripts/protokeys/builds.sh
+        env:
+          EXTRA_BUILDS: ${{ inputs.extra }}
+      - name: generated code
+        run: node scripts/protokeys/code.js
+      - name: benchmark
+        run: node scripts/protokeys/bench.js ${{ inputs.rounds || '7' }} | tee bench.md
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench
+          path: |
+            bench.md
+            bench.json

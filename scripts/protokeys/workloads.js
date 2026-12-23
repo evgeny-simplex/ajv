@@ -1,0 +1,122 @@
+"use strict"
+
+const copy = (x) => JSON.parse(JSON.stringify(x))
+const keys = (prefix, n) => Object.fromEntries(Array.from({length: n}, (_, i) => [`${prefix}${i}`, "v"]))
+
+const strings = Array.from({length: 100}, (_, i) => `item${i}`)
+const numbers = Array.from({length: 100}, (_, i) => i * 7)
+const objects = Array.from({length: 20}, (_, i) => ({id: i, name: `n${i}`, tags: ["a", "b", `t${i}`]}))
+const constant = {a: 1, b: "x", c: [1, 2, 3], d: {e: true, f: null, g: {h: "i"}}}
+
+const patternData = {a: "s", b: 1, ...keys("x-", 8)}
+const anyOfData = {b: 1, ...keys("y-", 8)}
+
+exports.ajv = {
+  unevaluatedPatterns: {
+    schema: {
+      type: "object",
+      properties: {a: {type: "string"}, b: {type: "number"}},
+      patternProperties: {"^x-": {type: "string"}},
+      unevaluatedProperties: false,
+    },
+    cases: [
+      [patternData, true],
+      [{a: "s", z: 1}, false],
+    ],
+  },
+  unevaluatedAnyOf: {
+    schema: {
+      type: "object",
+      anyOf: [
+        {
+          required: ["a"],
+          properties: {a: {type: "string"}},
+          patternProperties: {"^x-": {type: "string"}},
+        },
+        {
+          required: ["b"],
+          properties: {b: {type: "number"}},
+          patternProperties: {"^y-": {type: "string"}},
+        },
+      ],
+      unevaluatedProperties: false,
+    },
+    cases: [
+      [anyOfData, true],
+      [{b: 1, z: 1}, false],
+    ],
+  },
+  uniqueStrings: {
+    schema: {type: "array", items: {type: "string"}, uniqueItems: true},
+    cases: [
+      [strings, true],
+      [["a", "b", "a"], false],
+    ],
+  },
+  uniqueNumbers: {
+    schema: {type: "array", items: {type: "integer"}, uniqueItems: true},
+    cases: [
+      [numbers, true],
+      [[1, 2, 1], false],
+    ],
+  },
+  uniqueObjects: {
+    schema: {type: "array", uniqueItems: true},
+    cases: [
+      [objects, true],
+      [[...objects, copy(objects[3])], false],
+    ],
+  },
+  enumObjects: {
+    schema: {enum: objects.slice(0, 10)},
+    cases: [
+      [copy(objects[9]), true],
+      [copy(objects[10]), false],
+    ],
+  },
+  constObject: {
+    schema: {const: constant},
+    cases: [
+      [copy(constant), true],
+      [{...copy(constant), a: 2}, false],
+    ],
+  },
+}
+
+const create = {
+  literal: "{}",
+  create: "Object.create(null)",
+  shared: "Object.create(proto)",
+}
+
+exports.micro = {
+  tracker: {
+    data: patternData,
+    code: (map) => `
+      var props = ${map};
+      props.a = true;
+      props.b = true;
+      for (var key in data) if (key.charCodeAt(0) === 120) props[key] = true;
+      for (var key1 in data) if (!props[key1]) return false;
+      return true;`,
+  },
+  unique: {
+    data: strings,
+    code: (map) => `
+      var indices = ${map};
+      for (var i = data.length; i--; ) {
+        var item = data[i];
+        if (typeof indices[item] == "number") return false;
+        indices[item] = i;
+      }
+      return true;`,
+  },
+}
+
+exports.microFunction = (workload, variant) => {
+  const proto = Object.create(null)
+  const body = exports.micro[workload].code(create[variant])
+  return new Function("proto", `return function (data) {${body}}`)(proto)
+}
+
+exports.microVariants = Object.keys(create)
