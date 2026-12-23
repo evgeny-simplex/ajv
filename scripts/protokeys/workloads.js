@@ -11,8 +11,6 @@ const constant = {a: 1, b: "x", c: [1, 2, 3], d: {e: true, f: null, g: {h: "i"}}
 const patternData = {a: "s", b: 1, ...keys("x-", 8)}
 const anyOfData = {b: 1, ...keys("y-", 8)}
 
-const FORMATS = 'require("ajv-formats/dist/formats").fullFormats'
-
 exports.formatVariants = {
   plain: (f) => f,
   dict: (f) => `Object.assign(Object.create(null), ${f})`,
@@ -129,13 +127,27 @@ exports.ajv = {
       [{child: {z: 1}}, false],
     ],
   },
+  refDynamicProps: {
+    schema: {
+      type: "object",
+      $ref: "#/$defs/base",
+      properties: {b: true},
+      unevaluatedProperties: false,
+      $defs: {
+        base: {
+          type: "object",
+          properties: {a: {$ref: "#/$defs/s"}},
+          patternProperties: {"^x-": true},
+        },
+        s: {type: "string"},
+      },
+    },
+    cases: [
+      [{a: "x", b: 1, "x-1": 1, "x-2": 2}, true],
+      [{a: "x", z: 1}, false],
+    ],
+  },
   formatDataStandalone: formatWorkload(),
-  ...Object.fromEntries(
-    Object.entries(exports.formatVariants).map(([name, code]) => [
-      `formatData_${name}`,
-      formatWorkload(code(FORMATS)),
-    ])
-  ),
   uniqueObjects: {
     schema: {type: "array", uniqueItems: true},
     cases: [

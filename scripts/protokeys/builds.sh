@@ -7,7 +7,7 @@ declare -A commits=(
   [master]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
   [master2]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
   [head]="$(git -C "$root" rev-parse HEAD)"
-  [cow]="$(git -C "$root" rev-parse origin/ep/prototype-keys-cow)"
+  [equality]="$(git -C "$root" rev-parse origin/ep/prototype-keys-equality)"
 )
 
 for spec in ${EXTRA_BUILDS:-}; do

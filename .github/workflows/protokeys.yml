@@ -8,7 +8,7 @@ on:
       rounds:
         description: benchmark rounds
         type: string
-        default: "7"
+        default: "11"
       extra:
         description: extra builds, as name=commit separated by spaces
         type: string
@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ref: [ep/prototype-keys-equality, ep/prototype-keys-cow]
+        ref: [ep/prototype-keys-equality]
         node-version: [18.x, 20.x, 22.x, 24.x]
     steps:
       - uses: actions/checkout@v4
@@ -106,7 +106,7 @@ jobs:
       - name: generated code against master
         run: node scripts/protokeys/bytes.js
       - name: benchmark
-        run: node scripts/protokeys/bench.js ${{ inputs.rounds || '7' }} | tee bench.md
+        run: node scripts/protokeys/bench.js ${{ inputs.rounds || '11' }} | tee bench.md
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
