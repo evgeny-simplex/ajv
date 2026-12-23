@@ -11,19 +11,30 @@ Validation results depend on whether a data key is the name of an `Object.protot
   (lib/vocabularies/unevaluated/unevaluatedProperties.ts:72). #2685
 - `uniqueItems` with one scalar item type accepts a repeated `"__proto__"`. The index of seen items is created as
   `{}` (lib/vocabularies/validation/uniqueItems.ts:49), and `indices["__proto__"] = i` is ignored. #2696
+- `uniqueItems`, `enum` and `const` throw a TypeError for objects with a `valueOf` or `toString` property that is
+  not a function, and treat equal objects with an object-valued `constructor` property as different.
+  lib/runtime/equal.ts re-exports `fast-deep-equal`, which reads `constructor`, `valueOf` and `toString` from the
+  compared objects and calls `valueOf` and `toString`. Objects without a prototype throw a TypeError. #2624
 
 ## Change
 
 A map keyed by data is created with a null prototype, so that only entries set by validation are found in it.
+Equality reads `constructor`, `valueOf` and `toString` from the prototype of the compared objects.
 
 | File | Change |
 |---|---|
 | lib/compile/util.ts | the tracker of evaluated properties: `Object.create(null)` at its three creation sites |
 | lib/vocabularies/validation/uniqueItems.ts | the index of seen items: `Object.create(null)` |
+| lib/runtime/equal.ts | `equal` of `fast-deep-equal` 3.1.3, with `constructor`, `valueOf` and `toString` read from the prototype; objects without a prototype compared by their properties |
+| lib/compile/resolve.ts | `equal` imported from lib/runtime/equal.ts |
+| package.json | `fast-deep-equal` removed from dependencies |
 | docs/options.md | `ownProperties`: the option also restricts the presence checks of keywords to own properties |
-| spec/issues/prototype_named_keys.spec.ts | each site with every `Object.prototype` member name as a data key |
+| spec/issues/prototype_named_keys.spec.ts | each site with every `Object.prototype` member name as a data key; equality of values other than JSON |
 
 `Object.create(null)` is the representation of the format map (lib/core.ts:284).
+
+Equality results are unchanged for objects without own `constructor`, `valueOf` and `toString` properties, such as
+Dates, RegExps, boxed values, typed arrays and class instances.
 
 ```mermaid
 flowchart LR
@@ -32,8 +43,20 @@ flowchart LR
   map -- "Object.create(null) (after)" --> own["only entries set by validation"] --> right["key evaluated or seen only when recorded"]
 ```
 
+```mermaid
+flowchart TD
+  pair[two objects] --> proto{"prototypes"}
+  proto -- "both null" --> props[compare own properties]
+  proto -- "one null" --> diff[different]
+  proto -- "constructors of the prototypes differ" --> diff
+  proto -- "same constructor" --> kind{"from the prototype"}
+  kind -- "array" --> items[compare items]
+  kind -- "RegExp" --> rx[compare source and flags]
+  kind -- "valueOf other than Object.prototype.valueOf" --> vo["compare results of that valueOf"]
+  kind -- "toString other than Object.prototype.toString" --> ts["compare results of that toString"]
+  kind -- "otherwise" --> props
+```
+
 ## Related
 
-- Deep equality, used by `uniqueItems`, `enum` and `const` (#2624): changed separately, as it replaces the
-  `fast-deep-equal` dependency.
 - JTD `compileParser`: #2614.
