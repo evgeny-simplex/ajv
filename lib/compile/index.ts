@@ -240,7 +240,9 @@ export function resolveRef(
   forceCompile = false
 ): AnySchema | SchemaEnv | undefined {
   ref = resolveUrl(this.opts.uriResolver, baseId, ref)
-  const schOrFunc = root.refs[ref]
+  const full = this.opts.fullDynamicRefs
+  const key = full ? `${normalizeId(baseId)} ${ref}` : ref
+  const schOrFunc = root.refs[key]
   if (schOrFunc && (!forceCompile || schOrFunc instanceof SchemaEnv)) return schOrFunc
 
   let _sch = resolve.call(this, root, ref)
@@ -259,9 +261,9 @@ export function resolveRef(
 
   if (_sch === undefined) return
   if (forceCompile) return inlineOrCompile.call(this, _sch, true)
-  if (!this.opts.fullDynamicRefs) return (root.refs[ref] = inlineOrCompile.call(this, _sch))
-  const otherResource = normalizeId(_sch.baseId) !== normalizeId(baseId)
-  return inlineOrCompile.call(this, _sch, otherResource && hasAddedKeyword(_sch.schema, this))
+  const otherResource = full && normalizeId(_sch.baseId) !== normalizeId(baseId)
+  const compile = otherResource && hasAddedKeyword(_sch.schema, this)
+  return (root.refs[key] = inlineOrCompile.call(this, _sch, compile))
 }
 
 function inlineOrCompile(this: Ajv, sch: SchemaEnv, forceCompile = false): AnySchema | SchemaEnv {
