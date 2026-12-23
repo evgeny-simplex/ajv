@@ -247,6 +247,24 @@ describe("deep equality of values other than JSON", () => {
     assert.strictEqual(equal(Object.create({}), {}), true)
   })
 
+  it("should compare NaN and arrays with an own constructor property", () => {
+    assert.strictEqual(equal(NaN, NaN), true)
+    assert.strictEqual(equal(NaN, 0), false)
+    assert.strictEqual(equal(Object.assign([{}], {constructor: 0}), [{}]), true)
+    assert.strictEqual(equal(Object.assign([{}], {constructor: 0}), [{a: 1}]), false)
+  })
+
+  it("should compare keys before values", () => {
+    const cyclic = (): object => {
+      const c: {self?: object} = {}
+      c.self = c
+      return c
+    }
+    assert.strictEqual(equal({x: 1, z: cyclic()}, {y: 1, z: cyclic()}), false)
+    const date = (): object => Object.create(Date.prototype)
+    assert.strictEqual(equal({x: 1, z: date()}, {y: 1, z: date()}), false)
+  })
+
   it("should compare objects without a prototype by their properties", () => {
     const object = (a: unknown) => Object.assign(Object.create(null), {a})
     assert.strictEqual(equal(object(1), object(1)), true)
