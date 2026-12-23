@@ -60,11 +60,25 @@ exports.ajv = {
       [[1, 2, 1], false],
     ],
   },
+  uniqueStringsNumbers: {
+    schema: {type: "array", items: {type: ["string", "number"]}, uniqueItems: true},
+    cases: [
+      [[...strings.slice(0, 50), ...numbers.slice(0, 50)], true],
+      [["a", 1, "a"], false],
+    ],
+  },
   uniqueObjects: {
     schema: {type: "array", uniqueItems: true},
     cases: [
       [objects, true],
       [[...objects, copy(objects[3])], false],
+    ],
+  },
+  uniqueObjectsArrays: {
+    schema: {type: "array", uniqueItems: true},
+    cases: [
+      [objects.flatMap((o) => [o, o.tags]), true],
+      [[...objects, copy(objects[3].tags), copy(objects[3].tags)], false],
     ],
   },
   enumObjects: {

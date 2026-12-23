@@ -9,40 +9,15 @@ const rounds = Number(process.argv[2] || 7)
 const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 
-const order = ["master", "head", "create", "equality"]
-const buildNames = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+const order = ["master", "head", "equality"]
+const configs = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+const comparisons = configs.slice(1).map((name) => [name, "master"])
 
-const groups = [
-  {
-    title: "Validation (validations/s)",
-    configs: buildNames,
-    workloads: Object.keys(workloads.ajv),
-    target: (config) => path.join(builds, config),
-    comparisons: buildNames.slice(1).map((name) => [name, "master"]),
-  },
-  {
-    title: "Tracker pattern (calls/s)",
-    configs: ["micro:literal", "micro:create", "micro:shared", "micro:fast"],
-    workloads: ["tracker"],
-    target: (config) => config,
-    comparisons: [
-      ["micro:create", "micro:literal"],
-      ["micro:shared", "micro:literal"],
-      ["micro:fast", "micro:shared"],
-    ],
-  },
-  {
-    title: "uniqueItems index pattern (calls/s)",
-    configs: ["micro:literal", "micro:create", "micro:shared", "micro:fast", "micro:map"],
-    workloads: ["uniqueStrings", "uniqueNumbers"],
-    target: (config) => config,
-    comparisons: [
-      ["micro:create", "micro:literal"],
-      ["micro:shared", "micro:literal"],
-      ["micro:fast", "micro:shared"],
-      ["micro:map", "micro:shared"],
-    ],
-  },
+const names = Object.keys(workloads.ajv)
+const kinds = [
+  {kind: "validate", title: "Validation (validations/s)", workloads: names},
+  {kind: "compile", title: "Compilation of the schema (ms)", workloads: names},
+  {kind: "meta", title: "Compilation of the 2020-12 meta-schema (ms)", workloads: ["meta"]},
 ]
 
 function random(seed) {
@@ -69,8 +44,9 @@ function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
-function run(target, workload) {
-  const out = spawnSync(process.execPath, [measureScript, target, workload], {encoding: "utf8"})
+function run(config, workload, kind) {
+  const args = [measureScript, path.join(builds, config), workload, kind]
+  const out = spawnSync(process.execPath, args, {encoding: "utf8"})
   try {
     return JSON.parse(out.stdout)
   } catch (e) {
@@ -81,11 +57,12 @@ function run(target, workload) {
 const results = {}
 const rand = random(20261223)
 for (let round = 0; round < rounds; round++) {
-  for (const group of groups) {
-    for (const workload of group.workloads) {
-      const byConfig = (results[workload] = results[workload] || {})
-      for (const config of shuffle(group.configs, rand)) {
-        ;(byConfig[config] = byConfig[config] || []).push(run(group.target(config), workload))
+  for (const {kind, workloads: ws} of kinds) {
+    for (const workload of ws) {
+      const key = `${workload} ${kind}`
+      const byConfig = (results[key] = results[key] || {})
+      for (const config of shuffle(configs, rand)) {
+        ;(byConfig[config] = byConfig[config] || []).push(run(config, workload, kind))
       }
     }
   }
@@ -94,7 +71,8 @@ for (let round = 0; round < rounds; round++) {
 
 fs.writeFileSync("bench.json", JSON.stringify({rounds, results}, null, 2))
 
-function format(value) {
+function format(value, unit) {
+  if (unit === "ms") return value >= 10 ? value.toFixed(1) : value.toPrecision(3)
   if (value >= 1e6) return `${(value / 1e6).toFixed(2)}M`
   if (value >= 1e3) return `${(value / 1e3).toFixed(1)}k`
   return value.toFixed(1)
@@ -104,13 +82,15 @@ function cell(runs) {
   const error = runs.find((r) => r.error)
   if (error) return `error: ${error.error.replace(/\|/g, "/").slice(0, 80)}`
   const values = runs.map((r) => r.value)
+  const {unit} = runs[0]
   const wrong = runs.some((r) => !r.correct) ? " wrong result" : ""
-  return `${format(median(values))} (${format(Math.min(...values))}–${format(Math.max(...values))})${wrong}`
+  const range = `${format(Math.min(...values), unit)}–${format(Math.max(...values), unit)}`
+  return `${format(median(values), unit)} (${range})${wrong}`
 }
 
 function comparison(a, b) {
   if (!a || !b || a.some((r) => r.error) || b.some((r) => r.error)) return "n/a"
-  const ratios = a.map((r, i) => r.value / b[i].value)
+  const ratios = a.map((r, i) => (r.unit === "ms" ? b[i].value / r.value : r.value / b[i].value))
   const low = Math.min(...ratios)
   const high = Math.max(...ratios)
   const text = `${median(ratios).toFixed(3)} (${low.toFixed(3)}–${high.toFixed(3)})`
@@ -118,21 +98,21 @@ function comparison(a, b) {
 }
 
 const lines = [
-  `Rounds: ${rounds}; each measurement in a fresh process, configurations shuffled in each round.`,
-  "Values: median (min–max) over rounds. Ratios: speed of the first configuration over the second,",
-  "per round: median (min–max); above 1 is faster; bold when the range excludes 1.",
+  `Rounds: ${rounds}; each measurement in a fresh process, builds shuffled in each round.`,
+  "Values: median (min–max) over rounds. Ratios: speed of the first build over the second (for times,",
+  "the inverse ratio of times), per round: median (min–max); above 1 is faster; bold when the range excludes 1.",
   "",
 ]
-for (const group of groups) {
-  lines.push(`### ${group.title}`, "")
-  const header = ["workload", ...group.configs, ...group.comparisons.map(([a, b]) => `${a} / ${b}`)]
+for (const {kind, title, workloads: ws} of kinds) {
+  lines.push(`### ${title}`, "")
+  const header = ["workload", ...configs, ...comparisons.map(([a, b]) => `${a} / ${b}`)]
   lines.push(`| ${header.join(" | ")} |`, `|${header.map(() => "---").join("|")}|`)
-  for (const workload of group.workloads) {
-    const byConfig = results[workload]
+  for (const workload of ws) {
+    const byConfig = results[`${workload} ${kind}`]
     const row = [
       workload,
-      ...group.configs.map((c) => cell(byConfig[c])),
-      ...group.comparisons.map(([a, b]) => comparison(byConfig[a], byConfig[b])),
+      ...configs.map((c) => cell(byConfig[c])),
+      ...comparisons.map(([a, b]) => comparison(byConfig[a], byConfig[b])),
     ]
     lines.push(`| ${row.join(" | ")} |`)
   }

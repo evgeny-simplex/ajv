@@ -3,7 +3,9 @@
 const path = require("path")
 const workloads = require("./workloads")
 
-const [target, workloadName] = process.argv.slice(2)
+const [buildDir, workloadName, kind] = process.argv.slice(2)
+const META = "https://json-schema.org/draft/2020-12/schema"
+const options = {strict: false, logger: false}
 const now = () => Number(process.hrtime.bigint()) / 1e6
 
 function median(values) {
@@ -35,19 +37,37 @@ function speed(fn, data) {
     }
     samples.push((count / elapsed) * 1000)
   }
-  return {value: median(samples), sink}
+  return {value: median(samples), unit: "ops/s", sink}
+}
+
+function time(prepare, run) {
+  const samples = []
+  const start = now()
+  while (samples.length < 20 || (samples.length < 300 && now() - start < 1500)) {
+    const input = prepare()
+    const t = now()
+    run(input)
+    samples.push(now() - t)
+  }
+  return {value: median(samples.slice(3)), unit: "ms"}
 }
 
 function measure() {
-  if (target.startsWith("micro:")) {
-    const fn = workloads.microFunction(workloadName, target.slice(6))
-    const {data} = workloads.micro[workloadName]
-    return {...speed(fn, data), correct: fn(data) === true}
+  const Ajv2020 = require(path.resolve(buildDir, "dist/2020"))
+  if (kind === "meta") {
+    return {...time(() => new Ajv2020(options), (ajv) => ajv.getSchema(META)), correct: true}
   }
-  const Ajv2020 = require(path.resolve(target, "dist/2020"))
   const {schema, cases} = workloads.ajv[workloadName]
-  const validate = new Ajv2020({strict: false, logger: false}).compile(schema)
+  const validate = new Ajv2020(options).compile(schema)
   const correct = cases.every(([data, valid]) => validate(data) === valid)
+  if (kind === "compile") {
+    const prepare = () => {
+      const ajv = new Ajv2020(options)
+      ajv.getSchema(META)
+      return ajv
+    }
+    return {...time(prepare, (ajv) => ajv.compile(schema)), correct}
+  }
   return {...speed(validate, cases[0][0]), correct}
 }
 

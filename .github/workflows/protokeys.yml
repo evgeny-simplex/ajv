@@ -81,6 +81,8 @@ jobs:
           EXTRA_BUILDS: ${{ inputs.extra }}
       - name: generated code
         run: node scripts/protokeys/code.js
+      - name: generated code against master
+        run: node scripts/protokeys/bytes.js
       - name: benchmark
         run: node scripts/protokeys/bench.js ${{ inputs.rounds || '7' }} | tee bench.md
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
