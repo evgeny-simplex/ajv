@@ -29,7 +29,7 @@ of `Object.prototype`.
 |---|---|
 | lib/compile/util.ts | `emptyHash(gen)`: code `Object.create(obj)`, with `obj = Object.create(null)` in the external scope; the tracker of evaluated properties created with it at its three creation sites |
 | lib/vocabularies/validation/uniqueItems.ts | the index of seen items created with `emptyHash` when the item types include `string`; `{}` for number, integer, boolean and null items |
-| lib/runtime/equal.ts | the checks of `equal` of `fast-deep-equal` 3.1.3; for different constructors, a RegExp, or a `valueOf` or `toString` other than that of `Object.prototype`, `equalByPrototype` reads these members from the prototypes; objects without a prototype compared by their properties |
+| lib/runtime/equal.ts | the checks of `equal` of `fast-deep-equal` 3.1.3; for different constructors of two arrays or of two other objects, a RegExp, or a `valueOf` or `toString` other than that of `Object.prototype`, `equalByPrototype` reads these members from the prototypes; objects without a prototype compared by their properties |
 | lib/compile/resolve.ts | `equal` imported from lib/runtime/equal.ts |
 | package.json | `fast-deep-equal` removed from dependencies |
 | docs/options.md | `ownProperties`: the option also restricts the presence checks of keywords to own properties |
@@ -50,9 +50,10 @@ flowchart TD
   pair[two objects] --> fast{"checks of fast-deep-equal on the objects"}
   fast -- "same constructor, array" --> items[compare items]
   fast -- "same constructor, valueOf and toString of Object.prototype" --> props[compare own properties]
-  fast -- "different constructors, RegExp, or other valueOf or toString" --> proto{"equalByPrototype: prototypes"}
+  fast -- "different constructors, one array" --> diff[different]
+  fast -- "different constructors, both arrays or both not, RegExp, or other valueOf or toString" --> proto{"equalByPrototype: prototypes"}
   proto -- "both null" --> props
-  proto -- "one null" --> diff[different]
+  proto -- "one null" --> diff
   proto -- "constructors of the prototypes differ" --> diff
   proto -- "same constructor" --> kind{"from the prototype"}
   kind -- "array" --> items

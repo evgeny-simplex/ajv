@@ -3,7 +3,9 @@
 export default function equal(a: any, b: any): boolean {
   if (a === b) return true
   if (a && b && typeof a == "object" && typeof b == "object") {
-    if (a.constructor !== b.constructor) return equalByPrototype(a, b)
+    if (a.constructor !== b.constructor) {
+      return Array.isArray(a) === Array.isArray(b) && equalByPrototype(a, b)
+    }
     if (Array.isArray(a)) return equalItems(a, b)
     if (
       a.constructor === RegExp ||
