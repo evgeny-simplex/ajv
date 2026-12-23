@@ -1,0 +1,44 @@
+name: codegen-strings
+
+on:
+  push:
+    branches: [ep/codegen-strings-ci]
+  workflow_dispatch:
+    inputs:
+      matrix:
+        description: test on Node.js 18, 20, 22 and 24
+        type: boolean
+        default: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ${{ fromJSON(inputs.matrix && '["18.x", "20.x", "22.x", "24.x"]' || '["22.x"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  identity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master and head
+        run: bash scripts/codegen-strings/builds.sh
+      - name: generated code of master and head
+        run: node scripts/codegen-strings/identity.js
