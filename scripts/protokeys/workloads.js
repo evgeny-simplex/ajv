@@ -53,6 +53,13 @@ exports.ajv = {
       [["a", "b", "a"], false],
     ],
   },
+  uniqueStrings5: {
+    schema: {type: "array", items: {type: "string"}, uniqueItems: true},
+    cases: [
+      [strings.slice(0, 5), true],
+      [["a", "b", "a"], false],
+    ],
+  },
   uniqueNumbers: {
     schema: {type: "array", items: {type: "integer"}, uniqueItems: true},
     cases: [
