@@ -6,7 +6,7 @@ import standaloneCode from "../dist/standalone"
 import AjvPack from "../dist/standalone/instance"
 import {_, str, nil, strConcat, CodeGen, Name, Scope, ValueScope} from "../dist/compile/codegen"
 import discriminator from "../dist/vocabularies/discriminator"
-import {getData} from "../dist/compile/validate"
+import {getData, KeywordCxt} from "../dist/compile/validate"
 import * as fs from "fs"
 
 const results: Record<string, unknown> = {}
@@ -574,6 +574,23 @@ describe("coverage probes", function () {
       },
     })
     return ajv.compile({kroot: true})(1)
+  })
+
+  probe("invalid$data without $data", () => {
+    const ajv = new _Ajv()
+    ajv.addKeyword({keyword: "kinv", schemaType: "number", code: (cxt) => cxt.fail(cxt.invalid$data())})
+    return ajv.compile({kinv: 1})
+  })
+
+  probe("KeywordCxt with another keyword", () => {
+    const ajv = new _Ajv()
+    ajv.addKeyword({
+      keyword: "kother",
+      code(cxt) {
+        new KeywordCxt(cxt.it, cxt.def, "kdifferent")
+      },
+    })
+    return ajv.compile({kother: true})
   })
 
   probe("compile of a schema while it compiles", () => {
