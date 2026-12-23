@@ -22,7 +22,7 @@ const memberSchemas = [
   {values: {type: "float64"}},
   {properties: {x: {type: "string"}}},
   {nullable: true},
-  {metadata: {description: "d"}},
+  {metadata: {}},
 ]
 
 function formsOf(m) {
@@ -132,12 +132,16 @@ const counts = {
 }
 const unexpected = []
 const changed = []
+const errorMessages = new Set()
 for (const [key, schema] of corpus) {
   const expected = inChangedClass(schema)
   for (const opts of optionSets) {
     const master = generate(builds.master, schema, opts)
     const branch = generate(builds.branch, schema, opts)
-    if (master.startsWith("ERROR") || branch.startsWith("ERROR")) counts.errors++
+    if (master.startsWith("ERROR") || branch.startsWith("ERROR")) {
+      counts.errors++
+      errorMessages.add(`${key} | ${master.slice(0, 120)} | ${branch.slice(0, 120)}`)
+    }
     const result = master === branch ? "identical" : "different"
     counts[expected ? "changedClass" : "unchangedClass"][result]++
     if (!expected && result === "different") unexpected.push({schema: key, opts, master, branch})
@@ -154,5 +158,6 @@ fs.writeFileSync(
   changed.map((c) => `### ${c.schema}\n--- master\n${c.master}\n+++ branch\n${c.branch}\n`).join("\n")
 )
 console.log(JSON.stringify(counts, null, 2))
+for (const m of errorMessages) console.log("ERROR", m)
 for (const u of unexpected.slice(0, 5)) console.log("UNEXPECTED", u.schema, JSON.stringify(u.opts))
 process.exit(unexpected.length === 0 ? 0 : 1)

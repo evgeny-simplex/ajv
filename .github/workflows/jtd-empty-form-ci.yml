@@ -51,3 +51,37 @@ jobs:
         with:
           name: codegen
           path: results
+
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+          submodules: true
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: e504feba51ce49228bc5ff6ac3e6eed8441a3b30
+          path: master
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: e504feba51ce49228bc5ff6ac3e6eed8441a3b30
+          path: master2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+        working-directory: master
+      - run: npm run build
+        working-directory: master
+      - run: npm install
+        working-directory: master2
+      - run: npm run build
+        working-directory: master2
+      - run: npm install
+        working-directory: branch
+      - run: npm run build
+        working-directory: branch
+      - run: node branch/.github/jtd-bench.cjs master master2 branch
