@@ -362,6 +362,7 @@ describe("coverage probes", function () {
       "2000-02-29T00:00:00Z",
       "2021-04-31T00:00:00Z",
       "2021-4-01T00:00:00Z",
+      "2021-01-01T1:00:00Z",
     ].map((t) => v(t))
   })
 
@@ -378,8 +379,10 @@ describe("coverage probes", function () {
   probe("jtd discriminator with many properties", () => {
     const props: Record<string, unknown> = {}
     for (let i = 0; i < 9; i++) props[`p${i}`] = {type: "string"}
-    const v = new AjvJTD().compile({discriminator: "t", mapping: {x: {optionalProperties: props}}})
-    return [v({t: "x", p0: "a"}), v({t: "x", q: 1})]
+    const v = new AjvJTD().compile({discriminator: "t", mapping: {x: {properties: props}}})
+    const data: Record<string, unknown> = {t: "x"}
+    for (let i = 0; i < 9; i++) data[`p${i}`] = "a"
+    return [v(data), v({...data, q: 1})]
   })
 
   probe("jtd inline ref without source", () =>
@@ -488,4 +491,17 @@ describe("coverage probes", function () {
   )
 
   probe("lone high surrogate", () => new _Ajv().compile({maxLength: 1})("\uD800a"))
+
+  probe("compile of a schema while it compiles", () => {
+    const ajv = new _Ajv()
+    const schema = {kself: true}
+    ajv.addKeyword({
+      keyword: "kself",
+      compile: () => {
+        ajv.compile(schema)
+        return () => true
+      },
+    })
+    return ajv.compile(schema)
+  })
 })
