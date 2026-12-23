@@ -4,9 +4,12 @@ import type {AnySchemaObject, AnyValidateFunction} from "../../dist/core"
 import _Ajv2020 from "../ajv2020"
 import getAjvInstances from "../ajv_instances"
 import {withStandalone} from "../ajv_standalone"
+import equal from "../../dist/runtime/equal"
 import * as assert from "assert"
 
 const names = Object.getOwnPropertyNames(Object.prototype)
+const values = [{}, [], "", 0, null, true, {a: 1}, [1]]
+const copy = <T>(x: T): T => JSON.parse(JSON.stringify(x))
 
 describe("data keys named like Object.prototype members", function () {
   let ajvs: (AjvCore | AjvPack)[]
@@ -162,9 +165,75 @@ describe("data keys named like Object.prototype members", function () {
         }
       }
     })
+
+    it("should compare objects with them as keys", () => {
+      for (const validate of compile({type: "array", uniqueItems: true})) {
+        for (const name of names) {
+          for (const value of values) {
+            const item = {[name]: value}
+            assert.strictEqual(validate([item, copy(item)]), false, name)
+            assert.strictEqual(validate([{}, item]), true, name)
+            assert.strictEqual(validate([item, {[name]: "other"}]), true, name)
+          }
+        }
+      }
+    })
+  })
+
+  describe("enum", () => {
+    it("should compare objects with them as keys", () => {
+      for (const name of names) {
+        const allowed = values.map((value) => ({[name]: value}))
+        for (const validate of compile({enum: allowed})) {
+          for (const item of allowed) assert.strictEqual(validate(copy(item)), true, name)
+          assert.strictEqual(validate({[name]: "other"}), false, name)
+          assert.strictEqual(validate({}), false, name)
+        }
+      }
+    })
+  })
+
+  describe("const", () => {
+    it("should compare objects with them as keys", () => {
+      for (const name of names) {
+        const constant = values.map((value) => ({[name]: value}))
+        for (const validate of compile({const: constant})) {
+          assert.strictEqual(validate(copy(constant)), true, name)
+          assert.strictEqual(validate(constant.map(() => ({[name]: "other"}))), false, name)
+        }
+      }
+    })
   })
 
   function compile(schema: AnySchemaObject): AnyValidateFunction[] {
     return ajvs.map((ajv) => ajv.compile(schema))
   }
+})
+
+describe("deep equality of values other than JSON", () => {
+  it("should compare Dates, RegExps, boxed values, typed arrays and class instances", () => {
+    class Point {
+      constructor(readonly x: number) {}
+    }
+    assert.strictEqual(equal(new Date(1), new Date(1)), true)
+    assert.strictEqual(equal(new Date(1), new Date(2)), false)
+    assert.strictEqual(equal(new Date(1), {}), false)
+    assert.strictEqual(equal(/a/g, /a/g), true)
+    assert.strictEqual(equal(/a/g, /a/i), false)
+    assert.strictEqual(equal(new Number(1), new Number(1)), true)
+    assert.strictEqual(equal(new Number(1), new Number(2)), false)
+    assert.strictEqual(equal(new Uint8Array([1, 2]), new Uint8Array([1, 2])), true)
+    assert.strictEqual(equal(new Uint8Array([1, 2]), new Uint8Array([1, 3])), false)
+    assert.strictEqual(equal(new Point(1), new Point(1)), true)
+    assert.strictEqual(equal(new Point(1), new Point(2)), false)
+    assert.strictEqual(equal(new Point(1), {x: 1}), false)
+    assert.strictEqual(equal(Object.create({}), {}), true)
+  })
+
+  it("should compare objects without a prototype by their properties", () => {
+    const object = (a: unknown) => Object.assign(Object.create(null), {a})
+    assert.strictEqual(equal(object(1), object(1)), true)
+    assert.strictEqual(equal(object(1), object(2)), false)
+    assert.strictEqual(equal(object(1), {a: 1}), false)
+  })
 })
