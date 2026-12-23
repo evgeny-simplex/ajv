@@ -578,7 +578,7 @@ describe("coverage probes", function () {
 
   function jtdKeywordCompiling(compileOther: (ajv: AjvJTD, schema: any) => unknown): () => unknown {
     return () => {
-      const ajv = new AjvJTD()
+      const ajv = new AjvJTD({validateSchema: false})
       const schema = {properties: {a: {type: "string"}}, kjtd: true}
       const out: unknown[] = []
       ajv.addKeyword({
