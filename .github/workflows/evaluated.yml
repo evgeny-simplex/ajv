@@ -34,7 +34,11 @@ jobs:
       - run: npm run test-ci
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
-        run: node scripts/evaluated/coverage.js
+        run: |
+          git worktree add --detach ../master e504feba51ce49228bc5ff6ac3e6eed8441a3b30
+          ln -s "$PWD/node_modules" ../master/node_modules
+          (cd ../master && npm run build > /dev/null)
+          node scripts/evaluated/coverage.js
 
   master:
     runs-on: ubuntu-latest
