@@ -17,6 +17,18 @@ on:
         description: test on Node.js 18, 20, 22 and 24
         type: boolean
         default: false
+      extra:
+        description: extra builds, as name=commit separated by spaces
+        type: string
+        default: ""
+      configs:
+        description: benchmark configurations, as "build mode" separated by commas
+        type: string
+        default: ""
+      comparisons:
+        description: benchmark comparisons, as "build mode/build mode" separated by commas
+        type: string
+        default: ""
 
 jobs:
   test:
@@ -48,6 +60,8 @@ jobs:
       - run: npm install
       - name: build master, fix/full-dynamic-refs and head
         run: bash scripts/dynrefs/builds.sh
+        env:
+          EXTRA_BUILDS: ${{ inputs.extra }}
       - name: off-path identity
         run: node scripts/dynrefs/identity.js
       - name: bundle sizes
@@ -59,6 +73,9 @@ jobs:
       - name: benchmark
         if: ${{ inputs.bench }}
         run: node scripts/dynrefs/bench.js ${{ inputs.rounds }} | tee bench.md
+        env:
+          BENCH_CONFIGS: ${{ inputs.configs }}
+          BENCH_COMPARISONS: ${{ inputs.comparisons }}
       - uses: actions/upload-artifact@v4
         if: ${{ inputs.bench }}
         with:

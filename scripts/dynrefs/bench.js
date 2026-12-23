@@ -9,13 +9,12 @@ const builds = process.env.BUILDS || path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 const dirs = {master: "m", jason: "j", head: "h"}
 
-const configs = [
-  {build: "master", mode: "off"},
-  {build: "jason", mode: "off"},
-  {build: "jason", mode: "on"},
-  {build: "head", mode: "off"},
-  {build: "head", mode: "on"},
-]
+const configs = (process.env.BENCH_CONFIGS || "master off,jason off,jason on,head off,head on")
+  .split(",")
+  .map((config) => {
+    const [build, mode] = config.trim().split(" ")
+    return {build, mode}
+  })
 const configName = ({build, mode}) => `${build} ${mode}`
 
 const validated = [
@@ -37,13 +36,11 @@ const tasks = [
   ["meta", "metaCompile"],
 ]
 
-const comparisons = [
-  ["head on", "jason on"],
-  ["jason on", "master off"],
-  ["head on", "master off"],
-  ["jason off", "master off"],
-  ["head off", "master off"],
-]
+const defaultComparisons =
+  "head on/jason on,jason on/master off,head on/master off,jason off/master off,head off/master off"
+const comparisons = (process.env.BENCH_COMPARISONS || defaultComparisons)
+  .split(",")
+  .map((pair) => pair.split("/").map((name) => name.trim()))
 
 function random(seed) {
   return () => {
@@ -70,7 +67,8 @@ function median(values) {
 }
 
 function run(config, workload, kind) {
-  const args = [measureScript, path.join(builds, dirs[config.build]), workload, kind, config.mode]
+  const dir = dirs[config.build] || config.build
+  const args = [measureScript, path.join(builds, dir), workload, kind, config.mode]
   const out = spawnSync(process.execPath, args, {encoding: "utf8", maxBuffer: 1 << 24})
   try {
     return JSON.parse(out.stdout)
