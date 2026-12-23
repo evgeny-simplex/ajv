@@ -15,6 +15,20 @@ exports.ajv = {
       [{a: "s", z: 1}, false],
     ],
   },
+  anyOfStatic: {
+    schema: {
+      type: "object",
+      anyOf: [
+        {required: ["a"], properties: {a: {type: "string"}, x0: {type: "string"}}},
+        {required: ["b"], properties: {b: {type: "number"}, y0: {type: "string"}}},
+      ],
+      unevaluatedProperties: false,
+    },
+    cases: [
+      [{b: 1, y0: "v"}, true],
+      [{b: 1, z: 1}, false],
+    ],
+  },
   anyOfPatterns: {
     schema: {
       type: "object",

@@ -2,7 +2,11 @@
 
 const path = require("path")
 const fs = require("fs")
+const os = require("os")
+const {spawnSync} = require("child_process")
 const workloads = require("./workloads")
+
+const normalize = (code) => code.replace(/\b(props|items)\d+\b/g, "$1#")
 
 const root = path.resolve(__dirname, "../..")
 const builds = path.resolve(root, "../builds")
@@ -100,10 +104,12 @@ for (const build of fs.readdirSync(builds).filter((b) => b !== "master")) {
       console.log(`- ${c.name}`)
       if (shown >= 40) continue
       shown++
-      const before = code("master", c.entry, c.schema, opts, true).split("\n")
-      const after = code(build, c.entry, c.schema, opts, true).split("\n")
-      for (const line of before) if (!after.includes(line)) console.log(`    - ${line}`)
-      for (const line of after) if (!before.includes(line)) console.log(`    + ${line}`)
+      const before = path.join(os.tmpdir(), "before.js")
+      const after = path.join(os.tmpdir(), "after.js")
+      fs.writeFileSync(before, normalize(code("master", c.entry, c.schema, opts, true)))
+      fs.writeFileSync(after, normalize(code(build, c.entry, c.schema, opts, true)))
+      const diff = spawnSync("diff", ["-U1", before, after], {encoding: "utf8"}).stdout
+      console.log(diff.split("\n").slice(2).map((line) => `    ${line}`).join("\n"))
     }
   }
 }
