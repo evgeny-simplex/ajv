@@ -110,7 +110,7 @@ export function callRef(cxt: KeywordCxt, v: Code, sch?: SchemaEnv, $async?: bool
         }
       } else {
         const props = gen.var("props", _`${source}.evaluated.props`)
-        it.props = mergeEvaluated.props(gen, props, it.props, Name)
+        it.props = mergeEvaluated.props(gen, props, it.props)
       }
     }
     if (it.items !== true) {
@@ -120,7 +120,7 @@ export function callRef(cxt: KeywordCxt, v: Code, sch?: SchemaEnv, $async?: bool
         }
       } else {
         const items = gen.var("items", _`${source}.evaluated.items`)
-        it.items = mergeEvaluated.items(gen, items, it.items, Name)
+        it.items = mergeEvaluated.items(gen, items, it.items)
       }
     }
   }

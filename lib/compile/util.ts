@@ -94,7 +94,7 @@ interface MakeMergeFuncArgs<T extends SomeEvaluated> {
   mergeNames: (gen: CodeGen, from: Name, to: Name) => void
   mergeToName: (gen: CodeGen, from: T, to: Name) => void
   mergeValues: (from: T, to: Exclude<T, true>) => T
-  resultToName: (gen: CodeGen, res?: T) => Name
+  resultToName: (gen: CodeGen, res?: T | Name) => Name
 }
 
 function makeMergeEvaluated<T extends SomeEvaluated>({
@@ -104,6 +104,9 @@ function makeMergeEvaluated<T extends SomeEvaluated>({
   resultToName,
 }: MakeMergeFuncArgs<T>): MergeEvaluatedFunc<T> {
   return (gen, from, to, toName) => {
+    if (toName === Name && from instanceof Name && !(to instanceof Name)) {
+      from = resultToName(gen, from)
+    }
     const res =
       to === undefined
         ? from
@@ -157,8 +160,8 @@ export const mergeEvaluated: MergeEvaluated = {
   }),
 }
 
-export function evaluatedPropsToName(gen: CodeGen, ps?: EvaluatedProperties): Name {
-  if (ps === true) return gen.var("props", true)
+export function evaluatedPropsToName(gen: CodeGen, ps?: EvaluatedProperties | Name): Name {
+  if (ps === true || ps instanceof Name) return gen.var("props", ps)
   const props = gen.var("props", _`{}`)
   if (ps !== undefined) setEvaluated(gen, props, ps)
   return props
