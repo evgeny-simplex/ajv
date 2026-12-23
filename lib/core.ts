@@ -289,6 +289,7 @@ export default class Ajv {
   private readonly _loading: {[Ref in string]?: Promise<AnySchemaObject>} = {}
   private readonly _cache: Map<AnySchema, SchemaEnv> = new Map()
   private readonly _metaOpts: InstanceOptions
+  readonly _vocabularyRules: Set<boolean | Rule | undefined>
 
   static ValidationError = ValidationError
   static MissingRefError = MissingRefError
@@ -309,6 +310,7 @@ export default class Ajv {
 
     if (opts.formats) addInitialFormats.call(this)
     this._addVocabularies()
+    this._vocabularyRules = new Set(Object.values(this.RULES.all))
     this._addDefaultMetaSchema()
     if (opts.keywords) addInitialKeywords.call(this, opts.keywords)
     if (typeof opts.meta == "object") this.addMetaSchema(opts.meta)

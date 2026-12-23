@@ -11,7 +11,15 @@ import type {InstanceOptions} from "../core"
 import {CodeGen, _, nil, stringify, Name, Code, ValueScopeName} from "./codegen"
 import ValidationError from "../runtime/validation_error"
 import N from "./names"
-import {LocalRefs, getFullPath, _getFullPath, inlineRef, normalizeId, resolveUrl} from "./resolve"
+import {
+  LocalRefs,
+  getFullPath,
+  _getFullPath,
+  inlineRef,
+  normalizeId,
+  resolveUrl,
+  hasAddedKeyword,
+} from "./resolve"
 import {schemaHasRulesButRef, unescapeFragment} from "./util"
 import {validateFunctionCode} from "./validate"
 import {URIComponent} from "fast-uri"
@@ -252,7 +260,8 @@ export function resolveRef(
   if (_sch === undefined) return
   if (forceCompile) return inlineOrCompile.call(this, _sch, true)
   if (!this.opts.fullDynamicRefs) return (root.refs[ref] = inlineOrCompile.call(this, _sch))
-  return inlineOrCompile.call(this, _sch, normalizeId(_sch.baseId) !== normalizeId(baseId))
+  const otherResource = normalizeId(_sch.baseId) !== normalizeId(baseId)
+  return inlineOrCompile.call(this, _sch, otherResource && hasAddedKeyword(_sch.schema, this))
 }
 
 function inlineOrCompile(this: Ajv, sch: SchemaEnv, forceCompile = false): AnySchema | SchemaEnv {

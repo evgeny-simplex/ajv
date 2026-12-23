@@ -54,6 +54,19 @@ function hasRef(schema: AnySchemaObject): boolean {
   return false
 }
 
+export function hasAddedKeyword(schema: AnySchema, ajv: Ajv): boolean {
+  if (typeof schema != "object" || schema === null) return false
+  for (const key in schema) {
+    const rule = ajv.RULES.all[key]
+    if (rule && !ajv._vocabularyRules.has(rule)) return true
+    const sch = schema[key]
+    if (Array.isArray(sch) ? sch.some((s) => hasAddedKeyword(s, ajv)) : hasAddedKeyword(sch, ajv)) {
+      return true
+    }
+  }
+  return false
+}
+
 function countKeys(schema: AnySchemaObject): number {
   let count = 0
   for (const key in schema) {
