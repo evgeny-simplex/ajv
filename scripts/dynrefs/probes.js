@@ -51,6 +51,14 @@ const probes = {
     ajv.compile({$id: "https://example.com/main", $ref: "other#/$defs/leaf"})({})
     return seen
   },
+  "$ref to an $anchor of the root schema: [[1]] (expected true)"(lib, opts) {
+    const ajv = new lib.Ajv2020(opts)
+    return ajv.compile({
+      $anchor: "root",
+      type: "array",
+      items: {anyOf: [{type: "integer"}, {$ref: "#root"}]},
+    })([[1]])
+  },
   "duplicate $dynamicAnchor at the root and in $defs of one resource"(lib, opts) {
     const ajv = new lib.Ajv2020(opts)
     return ajv.compile({$dynamicAnchor: "a", $defs: {x: {$dynamicAnchor: "a", type: "string"}}})(1)
