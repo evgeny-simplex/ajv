@@ -9,26 +9,36 @@ const configs = [
   ["head", "h", true],
 ]
 
-const recursiveRoot = {
-  $recursiveAnchor: true,
-  type: "object",
-  properties: {child: {$recursiveRef: "#"}},
+const roots = {
+  "$recursiveRef '#'": ["Ajv2019", {$recursiveAnchor: true, properties: {child: {$recursiveRef: "#"}}}],
+  "$ref '#'": ["Ajv2020", {properties: {child: {$ref: "#"}}}],
+  "$dynamicRef '#'": ["Ajv2020", {properties: {child: {$dynamicRef: "#"}}}],
+  "$dynamicRef to its root $dynamicAnchor": [
+    "Ajv2020",
+    {$dynamicAnchor: "node", properties: {child: {$dynamicRef: "#node"}}},
+  ],
+}
+
+const rootProbes = {}
+for (const [name, [cls, properties]] of Object.entries(roots)) {
+  const schema = {type: "object", ...properties}
+  const expected = ": {child: {}} (expected true)"
+  rootProbes[`anonymous root ${name}, addUsedSchema: false${expected}`] = (lib, opts) =>
+    new lib[cls]({...opts, addUsedSchema: false}).compile(schema)({child: {}})
+  rootProbes[`anonymous root ${name} compiled after another anonymous schema${expected}`] = (lib, opts) => {
+    const ajv = new lib[cls](opts)
+    ajv.addSchema(schema)
+    ajv.compile({type: "string"})
+    return ajv.getSchema("")({child: {}})
+  }
+  rootProbes[`root with $id, ${name}, addUsedSchema: false${expected}`] = (lib, opts) =>
+    new lib[cls]({...opts, addUsedSchema: false}).compile({$id: "https://example.com/root", ...schema})({
+      child: {},
+    })
 }
 
 const probes = {
-  "anonymous root $recursiveRef '#', addUsedSchema: false: {child: {}} (expected true)"(lib, opts) {
-    const ajv = new lib.Ajv2019({...opts, addUsedSchema: false})
-    return ajv.compile(recursiveRoot)({child: {}})
-  },
-  "anonymous root $recursiveRef '#' compiled after another anonymous schema: {child: {}} (expected true)"(
-    lib,
-    opts
-  ) {
-    const ajv = new lib.Ajv2019(opts)
-    ajv.addSchema(recursiveRoot)
-    ajv.compile({type: "string"})
-    return ajv.getSchema("")({child: {}})
-  },
+  ...rootProbes,
   "custom keyword in a $ref target of another resource with a dynamic anchor: keys of dynamicAnchors"(
     lib,
     opts
