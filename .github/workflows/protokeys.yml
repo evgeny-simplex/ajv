@@ -44,16 +44,17 @@ jobs:
           (cd ../master && npm run build > /dev/null)
           node scripts/protokeys/coverage.js
 
-  test-equality:
+  test-branch:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        ref: [ep/prototype-keys-equality, ep/prototype-keys-cow]
         node-version: [18.x, 20.x, 22.x, 24.x]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ep/prototype-keys-equality
+          ref: ${{ matrix.ref }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:

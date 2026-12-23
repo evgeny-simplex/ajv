@@ -9,9 +9,13 @@ const rounds = Number(process.argv[2] || 7)
 const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 
-const order = ["master", "master2", "head", "equality"]
+const order = ["master", "master2", "head", "cow", "equality", "equality1", "fused"]
 const configs = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
-const comparisons = configs.slice(1).map((name) => [name, "master"])
+const comparisons = [
+  ...configs.slice(1).map((name) => [name, "master"]),
+  ["cow", "head"],
+  ["equality", "equality1"],
+].filter(([a, b]) => configs.includes(a) && configs.includes(b))
 
 const names = Object.keys(workloads.ajv)
 const compiled = names.filter((name) => /^(unevaluated|uniqueStrings|uniqueNumbers$|ref)/.test(name))

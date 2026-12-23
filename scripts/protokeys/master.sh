@@ -11,6 +11,7 @@ git -C "$root" worktree add --detach "$master" "$base"
 cd "$master"
 npm install --no-audit --no-fund > /dev/null
 npm run build > /dev/null
+rm -rf node_modules/ajv
 ln -s "$master" node_modules/ajv
 for spec in $specs; do git -C "$root" show "$tests:$spec" > "$master/$spec"; done
 echo "new tests of $(git -C "$root" rev-parse "$tests"), run on master $base:"

@@ -125,7 +125,9 @@ function diffLines(c, build, opts) {
 
 const masterCode = new Map()
 
-for (const build of fs.readdirSync(builds).filter((b) => b !== "master")) {
+const measuredOnly = ["master", "equality1", "fused"]
+
+for (const build of fs.readdirSync(builds).filter((b) => !measuredOnly.includes(b))) {
   for (const [setName, opts] of Object.entries(optionSets)) {
     let identical = 0
     let errors = 0
