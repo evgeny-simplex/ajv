@@ -12,6 +12,7 @@ function equalObjects(a: any, b: any): boolean {
   if (protoA === null || protoB === null) return protoA === protoB && equalProperties(a, b)
   if (protoA.constructor !== protoB.constructor) return false
   if (Array.isArray(a)) return equalItems(a, b)
+  if (protoA === Object.prototype) return equalProperties(a, b)
   if (protoA.constructor === RegExp) return a.source === b.source && a.flags === b.flags
   if (protoA.valueOf !== Object.prototype.valueOf) {
     return protoA.valueOf.call(a) === protoB.valueOf.call(b)
@@ -23,16 +24,20 @@ function equalObjects(a: any, b: any): boolean {
 }
 
 function equalItems(a: any[], b: any[]): boolean {
-  if (a.length !== b.length) return false
-  for (let i = a.length; i-- !== 0; ) if (!equal(a[i], b[i])) return false
+  let i = a.length
+  if (i !== b.length) return false
+  while (i-- !== 0) if (!equal(a[i], b[i])) return false
   return true
 }
 
 function equalProperties(a: any, b: any): boolean {
   const keys = Object.keys(a)
-  if (keys.length !== Object.keys(b).length) return false
-  for (const key of keys) if (!Object.prototype.hasOwnProperty.call(b, key)) return false
-  for (const key of keys) if (!equal(a[key], b[key])) return false
+  let i = keys.length
+  if (i !== Object.keys(b).length) return false
+  while (i-- !== 0) {
+    const key = keys[i]
+    if (!Object.prototype.hasOwnProperty.call(b, key) || !equal(a[key], b[key])) return false
+  }
   return true
 }
 
