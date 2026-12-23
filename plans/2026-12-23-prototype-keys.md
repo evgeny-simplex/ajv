@@ -21,13 +21,15 @@ Validation results depend on whether a data key is the name of an `Object.protot
 ## Change
 
 A map keyed by data is created from one shared object without a prototype, so that only entries set by validation
-are found in it. Equality reads `constructor`, `valueOf` and `toString` from the prototype of the compared objects.
+are found in it. Equality runs the checks of `fast-deep-equal` on the objects, and reads `constructor`, `valueOf` and
+`toString` from their prototypes for different constructors, a RegExp, or a `valueOf` or `toString` other than that
+of `Object.prototype`.
 
 | File | Change |
 |---|---|
 | lib/compile/util.ts | `emptyHash(gen)`: code `Object.create(obj)`, with `obj = Object.create(null)` in the external scope; the tracker of evaluated properties created with it at its three creation sites |
 | lib/vocabularies/validation/uniqueItems.ts | the index of seen items created with `emptyHash` when the item types include `string`; `{}` for number, integer, boolean and null items |
-| lib/runtime/equal.ts | `equal` of `fast-deep-equal` 3.1.3, with `constructor`, `valueOf` and `toString` read from the prototype; objects without a prototype compared by their properties |
+| lib/runtime/equal.ts | the checks of `equal` of `fast-deep-equal` 3.1.3; for different constructors, a RegExp, or a `valueOf` or `toString` other than that of `Object.prototype`, `equalByPrototype` reads these members from the prototypes; objects without a prototype compared by their properties |
 | lib/compile/resolve.ts | `equal` imported from lib/runtime/equal.ts |
 | package.json | `fast-deep-equal` removed from dependencies |
 | docs/options.md | `ownProperties`: the option also restricts the presence checks of keywords to own properties |
@@ -45,12 +47,15 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  pair[two objects] --> proto{"prototypes"}
-  proto -- "both null" --> props[compare own properties]
+  pair[two objects] --> fast{"checks of fast-deep-equal on the objects"}
+  fast -- "same constructor, array" --> items[compare items]
+  fast -- "same constructor, valueOf and toString of Object.prototype" --> props[compare own properties]
+  fast -- "different constructors, RegExp, or other valueOf or toString" --> proto{"equalByPrototype: prototypes"}
+  proto -- "both null" --> props
   proto -- "one null" --> diff[different]
   proto -- "constructors of the prototypes differ" --> diff
   proto -- "same constructor" --> kind{"from the prototype"}
-  kind -- "array" --> items[compare items]
+  kind -- "array" --> items
   kind -- "RegExp" --> rx[compare source and flags]
   kind -- "valueOf other than Object.prototype.valueOf" --> vo["compare results of that valueOf"]
   kind -- "toString other than Object.prototype.toString" --> ts["compare results of that toString"]

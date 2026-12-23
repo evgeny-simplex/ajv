@@ -2,17 +2,27 @@
 
 export default function equal(a: any, b: any): boolean {
   if (a === b) return true
-  if (a && b && typeof a == "object" && typeof b == "object") return equalObjects(a, b)
+  if (a && b && typeof a == "object" && typeof b == "object") {
+    if (a.constructor !== b.constructor) return equalByPrototype(a, b)
+    if (Array.isArray(a)) return equalItems(a, b)
+    if (
+      a.constructor === RegExp ||
+      a.valueOf !== Object.prototype.valueOf ||
+      a.toString !== Object.prototype.toString
+    ) {
+      return equalByPrototype(a, b)
+    }
+    return equalProperties(a, b)
+  }
   return a !== a && b !== b
 }
 
-function equalObjects(a: any, b: any): boolean {
+function equalByPrototype(a: any, b: any): boolean {
   const protoA: object | null = Object.getPrototypeOf(a)
   const protoB: object | null = Object.getPrototypeOf(b)
   if (protoA === null || protoB === null) return protoA === protoB && equalProperties(a, b)
   if (protoA.constructor !== protoB.constructor) return false
   if (Array.isArray(a)) return equalItems(a, b)
-  if (protoA === Object.prototype) return equalProperties(a, b)
   if (protoA.constructor === RegExp) return a.source === b.source && a.flags === b.flags
   if (protoA.valueOf !== Object.prototype.valueOf) {
     return protoA.valueOf.call(a) === protoB.valueOf.call(b)
