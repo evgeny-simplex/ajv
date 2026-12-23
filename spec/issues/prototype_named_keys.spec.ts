@@ -18,12 +18,16 @@ describe("data keys named like Object.prototype members", function () {
 
   before(() => {
     ajvs = withStandalone(
-      getAjvInstances(_Ajv2020, {
-        allErrors: true,
-        ownProperties: true,
-        inlineRefs: false,
-        code: {es5: true},
-      })
+      getAjvInstances(
+        _Ajv2020,
+        {
+          allErrors: true,
+          ownProperties: true,
+          inlineRefs: false,
+          code: {es5: true},
+        },
+        {$data: true}
+      )
     )
   })
 
@@ -180,26 +184,31 @@ describe("data keys named like Object.prototype members", function () {
     })
   })
 
-  describe("enum", () => {
+  describe("enum with $data", () => {
     it("should compare objects with them as keys", () => {
-      for (const name of names) {
-        const allowed = values.map((value) => ({[name]: value}))
-        for (const validate of compile({enum: allowed})) {
-          for (const item of allowed) assert.strictEqual(validate(copy(item)), true, name)
-          assert.strictEqual(validate({[name]: "other"}), false, name)
-          assert.strictEqual(validate({}), false, name)
+      const schema = {type: "object", properties: {data: {enum: {$data: "1/allowed"}}}}
+      for (const validate of compile(schema)) {
+        for (const name of names) {
+          const allowed = values.map((value) => ({[name]: value}))
+          for (const item of allowed) {
+            assert.strictEqual(validate({data: copy(item), allowed}), true, name)
+          }
+          assert.strictEqual(validate({data: {[name]: "other"}, allowed}), false, name)
+          assert.strictEqual(validate({data: {}, allowed}), false, name)
         }
       }
     })
   })
 
-  describe("const", () => {
+  describe("const with $data", () => {
     it("should compare objects with them as keys", () => {
-      for (const name of names) {
-        const constant = values.map((value) => ({[name]: value}))
-        for (const validate of compile({const: constant})) {
-          assert.strictEqual(validate(copy(constant)), true, name)
-          assert.strictEqual(validate(constant.map(() => ({[name]: "other"}))), false, name)
+      const schema = {type: "object", properties: {data: {const: {$data: "1/constant"}}}}
+      for (const validate of compile(schema)) {
+        for (const name of names) {
+          const constant = values.map((value) => ({[name]: value}))
+          const other = constant.map(() => ({[name]: "other"}))
+          assert.strictEqual(validate({data: copy(constant), constant}), true, name)
+          assert.strictEqual(validate({data: other, constant}), false, name)
         }
       }
     })
