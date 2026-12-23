@@ -7,6 +7,7 @@ const {spawnSync} = require("child_process")
 const rounds = Number(process.argv[2] || 7)
 const builds = process.env.BUILDS || path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
+const dirs = {master: "m", jason: "j", head: "h"}
 
 const configs = [
   {build: "master", mode: "off"},
@@ -69,7 +70,7 @@ function median(values) {
 }
 
 function run(config, workload, kind) {
-  const args = [measureScript, path.join(builds, config.build), workload, kind, config.mode]
+  const args = [measureScript, path.join(builds, dirs[config.build]), workload, kind, config.mode]
   const out = spawnSync(process.execPath, args, {encoding: "utf8", maxBuffer: 1 << 24})
   try {
     return JSON.parse(out.stdout)

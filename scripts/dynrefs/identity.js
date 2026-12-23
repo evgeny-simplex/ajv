@@ -124,8 +124,8 @@ function firstDifference(a, b) {
   return {at: i, master: a.slice(Math.max(0, i - 80), i + 80), head: b.slice(Math.max(0, i - 80), i + 80)}
 }
 
-const master = load(path.join(builds, "master"))
-const head = load(path.join(builds, "head"))
+const master = load(path.join(builds, "m"))
+const head = load(path.join(builds, "h"))
 let total = 0
 let identical = 0
 let errors = 0

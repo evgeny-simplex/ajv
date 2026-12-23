@@ -4,9 +4,9 @@ const path = require("path")
 
 const builds = process.env.BUILDS || path.resolve(__dirname, "../../../builds")
 const configs = [
-  ["master", false],
-  ["jason", true],
-  ["head", true],
+  ["master", "m", false],
+  ["jason", "j", true],
+  ["head", "h", true],
 ]
 
 const recursiveRoot = {
@@ -78,8 +78,8 @@ const probes = {
 
 for (const [name, probe] of Object.entries(probes)) {
   console.log(name)
-  for (const [build, fullDynamicRefs] of configs) {
-    const dist = (file) => require(path.join(builds, build, "dist", file))
+  for (const [build, dir, fullDynamicRefs] of configs) {
+    const dist = (file) => require(path.join(builds, dir, "dist", file))
     const lib = {Ajv2019: dist("2019"), Ajv2020: dist("2020")}
     let result
     try {

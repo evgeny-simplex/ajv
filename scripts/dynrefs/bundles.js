@@ -5,11 +5,11 @@ const fs = require("fs")
 const zlib = require("zlib")
 
 const builds = process.env.BUILDS || path.resolve(__dirname, "../../../builds")
-const names = ["master", "jason", "head"]
+const names = {master: "m", jason: "j", "jason (control)": "k", head: "h"}
 const bundles = ["ajv7", "ajv2019", "ajv2020", "ajvJTD"]
 
 function sizes(build, bundle) {
-  const file = (ext) => path.join(builds, build, "bundle", `${bundle}${ext}`)
+  const file = (ext) => path.join(builds, names[build], "bundle", `${bundle}${ext}`)
   const min = fs.readFileSync(file(".min.js"))
   return {
     raw: fs.statSync(file(".bundle.js")).size,
@@ -26,7 +26,7 @@ const lines = [
 ]
 for (const bundle of bundles) {
   const master = sizes("master", bundle)
-  for (const build of names) {
+  for (const build of Object.keys(names)) {
     const s = sizes(build, bundle)
     const vsMaster = build === "master" ? "" : delta(s.gzip, master.gzip)
     lines.push(`| ${bundle} | ${build} | ${s.raw} | ${s.min} | ${s.gzip} | ${vsMaster} |`)
