@@ -72,9 +72,12 @@ function fullDynamicRef(cxt: KeywordCxt, ref: string): void {
   }
   if (anchor === undefined) return callRef(cxt, validate, target)
   const scope = it.dynamicScope || N.dynamicAnchors
-  const selected = gen.let(
-    "dynamicRef",
-    _`${isOwnProperty(gen, scope, anchor)} && ${scope}${getProperty(anchor)} || ${validate}`
+  const selected = gen.var("dynamicRef")
+  gen.if(_`${selected} === undefined`, () =>
+    gen.assign(
+      selected,
+      _`${isOwnProperty(gen, scope, anchor)} && ${scope}${getProperty(anchor)} || ${validate}`
+    )
   )
   callRef(cxt, selected)
 }
