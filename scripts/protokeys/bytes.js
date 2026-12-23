@@ -146,14 +146,23 @@ for (const build of fs.readdirSync(builds).filter((b) => !measuredOnly.includes(
         `${errors} failing to compile in both, ${different.length} different`
     )
     const changedLines = new Map()
+    let recordChanged = 0
+    let onlyRecordChanged = 0
     different.forEach((c, i) => {
       const lines = diffLines(c, build, opts)
       console.log(`- ${c.name}`)
       if (i < 10) console.log(lines.map((line) => `    ${line}`).join("\n"))
       const changed = new Set(lines.filter((line) => /^[-+]/.test(line)))
       for (const line of changed) changedLines.set(line, (changedLines.get(line) || 0) + 1)
+      const records = [...changed].filter((line) => /^[-+]validate#\.evaluated = /.test(line))
+      if (records.length > 0) recordChanged++
+      if (records.length > 0 && records.length === changed.size) onlyRecordChanged++
     })
     if (different.length === 0) continue
+    console.log(
+      `### ${build}, ${setName}: record line changed in ${recordChanged} schemas, ` +
+        `only the record line in ${onlyRecordChanged}`
+    )
     console.log(`### changed lines of ${build}, ${setName}, normalized: schemas containing each`)
     const sorted = [...changedLines].sort((a, b) => b[1] - a[1])
     for (const [line, count] of sorted) console.log(`${String(count).padStart(5)} ${line}`)
