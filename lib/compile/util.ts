@@ -160,7 +160,10 @@ export const mergeEvaluated: MergeEvaluated = {
       ),
     mergeValues: (from, to) => (from === true ? true : Math.max(from, to)),
     resultToName: (gen, items) => gen.var("items", items),
-    assignResult: (gen, name, items) => (gen.assign(name, items), name),
+    assignResult: (gen, name, items) => {
+      gen.assign(name, items)
+      return name
+    },
   }),
 }
 
