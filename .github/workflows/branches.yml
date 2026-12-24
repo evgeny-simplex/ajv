@@ -8,7 +8,7 @@ on:
       rounds:
         description: benchmark rounds
         type: string
-        default: "11"
+        default: "25"
       extra:
         description: extra builds, as name=commit separated by spaces
         type: string
@@ -20,11 +20,12 @@ on:
       workloads:
         description: benchmark only these validation workloads, separated by spaces
         type: string
-        default: ""
+        default: "staticPatterns oneOfItemsPlain anyOfRefs anyOfRefsPlain metaValidate ifThenItemsPlain"
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +51,7 @@ jobs:
 
   base:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,6 +66,7 @@ jobs:
 
   bench:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -80,9 +83,9 @@ jobs:
       - name: generated code against base
         run: node scripts/evaluated/bytes.js
       - name: benchmark
-        run: node scripts/evaluated/bench.js ${{ inputs.rounds || '11' }} | tee bench.md
+        run: node scripts/evaluated/bench.js ${{ inputs.rounds || '25' }} | tee bench.md
         env:
-          WORKLOADS: ${{ inputs.workloads }}
+          WORKLOADS: ${{ inputs.workloads || 'staticPatterns oneOfItemsPlain anyOfRefs anyOfRefsPlain metaValidate ifThenItemsPlain' }}
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
