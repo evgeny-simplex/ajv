@@ -13,13 +13,14 @@ const order = ["base", "base2", "head"]
 const configs = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
 const comparisons = configs.slice(1).map((name) => [name, "base"])
 
-const names = Object.keys(workloads.ajv)
-const compiled = names.filter((name) => !workloads.ajv[name].meta)
+const selected = (process.env.WORKLOADS || "").split(" ").filter(Boolean)
+const names = Object.keys(workloads.ajv).filter((n) => !selected.length || selected.includes(n))
+const compiled = selected.length ? [] : names.filter((name) => !workloads.ajv[name].meta)
 const kinds = [
   {kind: "validate", title: "Validation (validations/s)", workloads: names},
   {kind: "compile", title: "Compilation of the schema (ms)", workloads: compiled},
-  {kind: "meta", title: "Compilation of the 2020-12 meta-schema (ms)", workloads: ["meta"]},
-]
+  {kind: "meta", title: "Compilation of the 2020-12 meta-schema (ms)", workloads: selected.length ? [] : ["meta"]},
+].filter((k) => k.workloads.length)
 
 function random(seed) {
   return () => {
