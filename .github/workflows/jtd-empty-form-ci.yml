@@ -113,7 +113,7 @@ jobs:
 
   focus:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,7 +144,7 @@ jobs:
       - run: npm run build
         working-directory: branch
       - run: node branch/.github/jtd-focus-code.cjs master branch results
-      - run: node branch/.github/jtd-focus-bench.cjs master master2 branch
+      - run: node branch/.github/jtd-focus-bench.cjs master master2 branch results
       - uses: actions/upload-artifact@v4
         if: always()
         with:

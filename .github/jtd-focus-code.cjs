@@ -1,6 +1,7 @@
 "use strict"
 const fs = require("fs")
 const path = require("path")
+const {spawnSync} = require("child_process")
 const cases = require("./jtd-focus-cases.cjs")
 
 const [masterDir, branchDir, outDir] = process.argv.slice(2)
@@ -24,10 +25,12 @@ async function main() {
       const master = await format(validatorCode(masterDir, schema, opts))
       const fix = await format(validatorCode(branchDir, schema, opts))
       const label = Object.keys(opts).length ? "allErrors" : "default"
-      fs.writeFileSync(path.join(outDir, `${i}-${label}-master.js`), master)
-      fs.writeFileSync(path.join(outDir, `${i}-${label}-fix.js`), fix)
+      const masterFile = path.join(outDir, `${i}-${label}-master.js`)
+      const fixFile = path.join(outDir, `${i}-${label}-fix.js`)
+      fs.writeFileSync(masterFile, master)
+      fs.writeFileSync(fixFile, fix)
       console.log(`===== ${name} | ${label} | ${master === fix ? "identical" : "different"}`)
-      console.log(`----- master\n${master}----- fix\n${fix}`)
+      console.log(spawnSync("diff", ["-u", masterFile, fixFile]).stdout.toString())
     }
   }
 }
