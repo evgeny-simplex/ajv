@@ -111,9 +111,43 @@ jobs:
         working-directory: branch
       - run: node branch/.github/jtd-bench.cjs master master2 branch
 
-  focus:
+  focus-code:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: 7631d52e32ab0819186e2423c1acd4fd48cc84c0
+          path: master
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+        working-directory: master
+      - run: npm run build
+        working-directory: master
+      - run: npm install
+        working-directory: branch
+      - run: npm run build
+        working-directory: branch
+      - run: node branch/.github/jtd-focus-code.cjs master branch results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: focus-code
+          path: results
+
+  focus-bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        row: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -143,10 +177,23 @@ jobs:
         working-directory: branch
       - run: npm run build
         working-directory: branch
-      - run: node branch/.github/jtd-focus-code.cjs master branch results
-      - run: node branch/.github/jtd-focus-bench.cjs master master2 branch results
+      - run: node branch/.github/jtd-focus-bench.cjs master master2 branch results ${{ matrix.row }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: focus
+          name: focus-bench-${{ matrix.row }}
           path: results
+
+  focus-table:
+    needs: focus-bench
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: focus-bench-*
+          merge-multiple: true
+          path: bench
+      - run: node .github/jtd-focus-table.cjs bench

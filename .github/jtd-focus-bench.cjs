@@ -4,15 +4,16 @@ const path = require("path")
 const {execFileSync} = require("child_process")
 const cases = require("./jtd-focus-cases.cjs")
 
-const [masterDir, master2Dir, fixDir, outDir] = process.argv.slice(2)
+const [masterDir, master2Dir, fixDir, outDir, rowArg] = process.argv.slice(2)
 const builds = [masterDir, master2Dir, fixDir]
+const row = Number(rowArg)
 const LEVELS = [
   {rounds: 31, calls: 5000000},
   {rounds: 63, calls: 10000000},
   {rounds: 127, calls: 10000000},
 ]
 const START = Date.now()
-const DEADLINE = START + 30 * 60 * 1000
+const DEADLINE = START + 18 * 60 * 1000
 const RESAMPLES = 10000
 const LIMIT = 0.03
 const measure = path.join(__dirname, "jtd-focus-measure.cjs")
@@ -81,43 +82,23 @@ function summary(name, level, ns) {
   }
 }
 
-const results = cases.map(({name}) => ({name, valid: false}))
-for (let level = 0; level < LEVELS.length; level++) {
-  for (let c = 0; c < cases.length; c++) {
-    if (results[c].valid) continue
-    const {rounds, calls} = LEVELS[level]
-    console.log(`${cases[c].name}: ${rounds} rounds x ${calls} calls ${elapsed()}`)
-    const ns = measureRow(c, LEVELS[level])
-    if (!ns) {
-      console.log(`  deadline reached ${elapsed()}`)
-      continue
-    }
-    results[c] = summary(cases[c].name, level, ns)
-    const {aa, fix, valid} = results[c]
-    console.log(
-      `  A/A ${aa.median.toFixed(3)} [${aa.ci.map((x) => x.toFixed(3)).join(", ")}]` +
-        ` fix ${fix.median.toFixed(3)} [${fix.ci.map((x) => x.toFixed(3)).join(", ")}]` +
-        ` ${valid ? "valid" : "invalid"} ${elapsed()}`
-    )
+let result = {row, name: cases[row].name, valid: false}
+for (let level = 0; level < LEVELS.length && !result.valid; level++) {
+  const {rounds, calls} = LEVELS[level]
+  console.log(`${cases[row].name}: ${rounds} rounds x ${calls} calls ${elapsed()}`)
+  const ns = measureRow(row, LEVELS[level])
+  if (!ns) {
+    console.log(`  deadline reached ${elapsed()}`)
+    break
   }
+  result = {row, ...summary(cases[row].name, level, ns)}
+  const {aa, fix, valid} = result
+  console.log(
+    `  A/A ${aa.median.toFixed(3)} [${aa.ci.map((x) => x.toFixed(3)).join(", ")}]` +
+      ` fix ${fix.median.toFixed(3)} [${fix.ci.map((x) => x.toFixed(3)).join(", ")}]` +
+      ` ${valid ? "valid" : "invalid"} ${elapsed()}`
+  )
 }
 
 fs.mkdirSync(outDir, {recursive: true})
-fs.writeFileSync(path.join(outDir, "bench.json"), JSON.stringify(results, null, 2))
-
-const ci = ({median: m, ci: [lo, hi]}) => `${m.toFixed(3)} [${lo.toFixed(3)}, ${hi.toFixed(3)}]`
-console.log(
-  `\nMedian over rounds of the per-round time ratio, 95% bootstrap CI (${RESAMPLES} resamples).`
-)
-console.log("| Schema | rounds x calls | master ns | added ns | A/A | fix/master |")
-console.log("|---|---|---|---|---|---|")
-for (const r of results) {
-  if (!r.valid) {
-    console.log(`| ${r.name} | not measured | | | | |`)
-    continue
-  }
-  console.log(
-    `| ${r.name} | ${r.rounds} x ${r.calls} | ${r.masterNs.toFixed(2)} | ${r.addedNs.toFixed(2)}` +
-      ` | ${ci(r.aa)} | ${ci(r.fix)} |`
-  )
-}
+fs.writeFileSync(path.join(outDir, `bench-${row}.json`), JSON.stringify(result, null, 2))
