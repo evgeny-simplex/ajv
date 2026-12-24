@@ -68,8 +68,11 @@ function jsonCases(file) {
   return Object.values(require(path.resolve(branchDir, file))).map((t) => t.schema)
 }
 
+const metaSchema = require(path.resolve(branchDir, "dist/refs/jtd-schema")).default
+
 const corpus = new Map()
 for (const s of [
+  JSON.parse(JSON.stringify(metaSchema)),
   ...jsonCases("spec/json-typedef-spec/tests/validation.json"),
   ...jsonCases("spec/jtd_empty_schema_tests.json"),
   ...memberSchemas.flatMap(formsOf),
@@ -80,15 +83,18 @@ for (const s of [
 
 const optionSets = [
   {},
-  {allErrors: true},
-  {inlineRefs: false},
-  {code: {optimize: false}},
-  {code: {es5: true}},
-  {code: {lines: true}},
-  {allErrors: true, inlineRefs: false, code: {es5: true, lines: true, optimize: false}},
-  {removeAdditional: true},
-  {ownProperties: true},
-  {timestamp: "date"},
+  ...[
+    {},
+    {allErrors: true},
+    {inlineRefs: false},
+    {code: {optimize: false}},
+    {code: {es5: true}},
+    {code: {lines: true}},
+    {allErrors: true, inlineRefs: false, code: {es5: true, lines: true, optimize: false}},
+    {removeAdditional: true},
+    {ownProperties: true},
+    {timestamp: "date"},
+  ].map((opts) => ({...opts, validateSchema: false})),
 ]
 
 function isEmpty(s) {
@@ -103,6 +109,7 @@ function subschemasOf(s) {
     ...Object.values(s.optionalProperties || {}),
     ...Object.values(s.mapping || {}),
     ...Object.values(s.definitions || {}),
+    ...((s.metadata && s.metadata.union) || []),
   ]
 }
 
@@ -153,6 +160,7 @@ const counts = {schemas: corpus.size, optionSets: optionSets.length}
 const unexpected = []
 const changed = []
 const errorMessages = new Set()
+const start = Date.now()
 for (const kind in kinds) {
   const [code, isChanged] = kinds[kind]
   const c = (counts[kind] = {
@@ -160,7 +168,11 @@ for (const kind in kinds) {
     changedClass: {identical: 0, different: 0},
     errors: 0,
   })
+  let done = 0
   for (const [key, schema] of corpus) {
+    if (done++ % 100 === 0) {
+      console.log(`${kind} ${done - 1}/${corpus.size} ${Math.round((Date.now() - start) / 1000)}s`)
+    }
     const expected = isChanged(schema)
     for (const opts of optionSets) {
       const master = generate(code, builds.master, schema, opts)
