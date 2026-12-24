@@ -10,6 +10,7 @@ const builds = [
 
 const WARMUP = 3
 const ROUNDS = 15
+const COMPILE_ROUNDS = 101
 const CALLS = 2000000
 
 function schemasOf(file) {
@@ -48,6 +49,7 @@ function median(xs) {
 
 function compileMs({Ajv}, schemas) {
   const ajv = new Ajv()
+  ajv.validateSchema({})
   const start = process.hrtime.bigint()
   for (const schema of schemas) ajv.compile(schema)
   return Number(process.hrtime.bigint() - start) / 1e6
@@ -62,9 +64,9 @@ function validateNs(validate, data) {
   return ns
 }
 
-function bench(label, unit, measure) {
+function bench(label, unit, measure, rounds = ROUNDS) {
   const samples = builds.map(() => [])
-  for (let r = 0; r < WARMUP + ROUNDS; r++) {
+  for (let r = 0; r < WARMUP + rounds; r++) {
     for (let k = 0; k < builds.length; k++) {
       const i = (r + k) % builds.length
       const x = measure(builds[i])
@@ -83,7 +85,12 @@ function bench(label, unit, measure) {
 
 for (const label in compileSets) {
   const schemas = compileSets[label]
-  bench(`compile ${schemas.length} ${label}`, "ms", (build) => compileMs(build, schemas))
+  bench(
+    `compile ${schemas.length} ${label}`,
+    "ms",
+    (build) => compileMs(build, schemas),
+    COMPILE_ROUNDS
+  )
 }
 
 for (const label in validateSets) {
