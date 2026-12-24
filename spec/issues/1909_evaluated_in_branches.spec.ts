@@ -175,6 +175,22 @@ describe("evaluated properties and items of branches", function () {
       )
     })
 
+    it("should add items of then to items of anyOf in if", () => {
+      assertResults(
+        {
+          type: "array",
+          if: {anyOf: [{prefixItems: [{const: 1}]}]},
+          then: {prefixItems: [true, true]},
+          unevaluatedItems: false,
+        },
+        [
+          [[1, 2], true],
+          [[1, 2, 3], false],
+          [[2, 3], false],
+        ]
+      )
+    })
+
     it("should report items evaluated by the failed anyOf branch", () => {
       assertResults(
         {
