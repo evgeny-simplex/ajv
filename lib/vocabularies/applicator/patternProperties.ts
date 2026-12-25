@@ -1,9 +1,9 @@
 import type {CodeKeywordDefinition} from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
 import {allSchemaProperties, usePattern} from "../code"
-import {_, not, Name} from "../../compile/codegen"
+import {_, not, Code, Name} from "../../compile/codegen"
 import {alwaysValidSchema, checkStrictMode} from "../../compile/util"
-import {evaluatedPropsToName, Type} from "../../compile/util"
+import {evaluatedPropsToName, writableProps, Type} from "../../compile/util"
 import {AnySchema} from "../../types"
 
 const def: CodeKeywordDefinition = {
@@ -29,8 +29,13 @@ const def: CodeKeywordDefinition = {
     const checkProperties =
       opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties
     const valid = gen.name("valid")
-    if (it.opts.unevaluated && it.props !== true && !(it.props instanceof Name)) {
-      it.props = evaluatedPropsToName(gen, it.props)
+    const {props: priorProps} = it
+    let propsIsObject: Code | boolean = true
+    if (priorProps instanceof Name) {
+      propsIsObject = _`${priorProps} !== true`
+      gen.if(propsIsObject, () => gen.assign(priorProps, writableProps(gen, priorProps)))
+    } else if (it.opts.unevaluated && priorProps !== true) {
+      it.props = evaluatedPropsToName(gen, priorProps)
     }
     const {props} = it
     validatePatternProperties()
@@ -76,7 +81,7 @@ const def: CodeKeywordDefinition = {
           }
 
           if (props instanceof Name) {
-            gen.assign(_`${props}[${key}]`, true)
+            gen.if(propsIsObject, () => gen.assign(_`${props}[${key}]`, true))
           } else if (!alwaysValid && !it.allErrors) {
             // can short-circuit if `unevaluatedProperties` is not supported (opts.next === false)
             // or if all properties were evaluated (props === true)
