@@ -6,7 +6,7 @@ base="$1"
 label="$2"
 tests=origin/ep/evaluated-tracking
 dir="$(dirname "$root")/$label"
-specs="$(git -C "$root" diff --name-only --diff-filter=A 96484bbac8d98b822fe2a65fdcf79f8ac34d6380 "$tests" -- 'spec/*.spec.ts')"
+specs="$(git -C "$root" diff --name-only --diff-filter=A 4e86b856bc792fabb1cd250dd3f63b88aac8e612 "$tests" -- 'spec/*.spec.ts')"
 
 git -C "$root" worktree add --detach "$dir" "$base"
 cd "$dir"

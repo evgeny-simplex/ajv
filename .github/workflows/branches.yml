@@ -44,7 +44,7 @@ jobs:
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
-          git worktree add --detach ../base 96484bbac8d98b822fe2a65fdcf79f8ac34d6380
+          git worktree add --detach ../base 4e86b856bc792fabb1cd250dd3f63b88aac8e612
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build > /dev/null)
           node scripts/evaluated/coverage.js
@@ -60,9 +60,9 @@ jobs:
         with:
           node-version: 22.x
       - name: new tests on ep/prototype-keys
-        run: bash scripts/evaluated/master.sh 96484bbac8d98b822fe2a65fdcf79f8ac34d6380 prototype-keys
+        run: bash scripts/evaluated/master.sh 4e86b856bc792fabb1cd250dd3f63b88aac8e612 prototype-keys
       - name: new tests on master
-        run: bash scripts/evaluated/master.sh f192c2c8192dddff70c5635e79b2817b0992c079 master
+        run: bash scripts/evaluated/master.sh 1ef0f441d2364735ba5649b6b1241ebc04eb0eab master
 
   bench:
     runs-on: ubuntu-latest
@@ -82,12 +82,20 @@ jobs:
           EXTRA_BUILDS: ${{ inputs.extra }}
       - name: generated code against base
         run: node scripts/evaluated/bytes.js
+      - name: generated code of each changed shape, base against head
+        run: node scripts/evaluated/code.js base head
+      - name: generated code of each changed shape, master against base
+        if: contains(inputs.extra, 'master=')
+        run: node scripts/evaluated/code.js master base
       - name: benchmark
+        if: inputs.rounds != '0'
         run: node scripts/evaluated/bench.js ${{ inputs.rounds || '25' }} | tee bench.md
         env:
           WORKLOADS: ${{ inputs.workloads || 'staticPatterns oneOfItemsPlain anyOfRefs anyOfRefsPlain metaValidate ifThenItemsPlain' }}
-      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - if: inputs.rounds != '0'
+        run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - if: inputs.rounds != '0'
+        uses: actions/upload-artifact@v4
         with:
           name: bench
           path: |

@@ -4,7 +4,7 @@ const fs = require("fs")
 const path = require("path")
 const {execFileSync, spawnSync} = require("child_process")
 
-const base = "96484bbac8d98b822fe2a65fdcf79f8ac34d6380"
+const base = "4e86b856bc792fabb1cd250dd3f63b88aac8e612"
 const baseDir = path.resolve("../base")
 const git = (...args) => execFileSync("git", args, {encoding: "utf8"})
 
