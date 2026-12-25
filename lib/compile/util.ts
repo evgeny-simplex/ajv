@@ -176,8 +176,7 @@ export function sharedPropsName(gen: CodeGen): SharedPropsName {
 
 export function writableProps(gen: CodeGen, props: Name): Code {
   if (!(props instanceof SharedPropsName)) return _`${props} || ${emptyObj(gen)}`
-  const proto = gen.scopeValue("emptyObj", {ref: nullPrototype, code: _`Object.create(null)`})
-  return _`Object.create(${props} || ${proto})`
+  return _`Object.create(${props} || null)`
 }
 
 export function setEvaluated(gen: CodeGen, props: Name, ps: {[K in string]?: true}): void {
