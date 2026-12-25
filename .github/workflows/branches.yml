@@ -36,10 +36,29 @@ on:
         description: measure validation with the standalone module of each build
         type: boolean
         default: false
+      probe:
+        description: only the probe of patternProperties after $ref to a compiled schema
+        type: boolean
+        default: false
 
 jobs:
+  probe:
+    if: ${{ inputs.probe }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: patternProperties after $ref to a compiled schema with a dynamic record
+        run: bash scripts/evaluated/probe.sh
+
   test:
-    if: ${{ !inputs.ci_bench }}
+    if: ${{ !inputs.ci_bench && !inputs.probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -66,7 +85,7 @@ jobs:
           node scripts/evaluated/coverage.js
 
   base:
-    if: ${{ !inputs.ci_bench }}
+    if: ${{ !inputs.ci_bench && !inputs.probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -82,7 +101,7 @@ jobs:
         run: bash scripts/evaluated/master.sh 1ef0f441d2364735ba5649b6b1241ebc04eb0eab master
 
   bench:
-    if: ${{ !inputs.ci_bench }}
+    if: ${{ !inputs.ci_bench && !inputs.probe }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
