@@ -130,7 +130,11 @@ export const mergeEvaluated: MergeEvaluated = {
         gen.if(
           _`${from} === true`,
           () => gen.assign(to, true),
-          () => gen.assign(to, writableProps(gen, to)).code(_`Object.assign(${to}, ${from})`)
+          () => {
+            gen.assign(to, writableProps(gen, to))
+            const key = gen.name("key")
+            gen.for(_`var ${key} in ${from}`, () => gen.assign(_`${to}[${key}]`, true))
+          }
         )
       }),
     mergeToName: (gen, from, to) =>
@@ -171,9 +175,9 @@ export function sharedPropsName(gen: CodeGen): SharedPropsName {
 }
 
 export function writableProps(gen: CodeGen, props: Name): Code {
-  return props instanceof SharedPropsName
-    ? _`Object.assign(${emptyObj(gen)}, ${props})`
-    : _`${props} || ${emptyObj(gen)}`
+  if (!(props instanceof SharedPropsName)) return _`${props} || ${emptyObj(gen)}`
+  const proto = gen.scopeValue("emptyObj", {ref: nullPrototype, code: _`Object.create(null)`})
+  return _`Object.create(${props} || ${proto})`
 }
 
 export function setEvaluated(gen: CodeGen, props: Name, ps: {[K in string]?: true}): void {
