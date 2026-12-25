@@ -13,7 +13,7 @@ import {CodeGen, _, nil, stringify, Name, Code, ValueScopeName} from "./codegen"
 import ValidationError from "../runtime/validation_error"
 import N from "./names"
 import {LocalRefs, getFullPath, _getFullPath, inlineRef, normalizeId, resolveUrl} from "./resolve"
-import {schemaHasRulesButRef, unescapeFragment} from "./util"
+import {schemaHasRulesButRef, unescapeFragment, emptyHash, nullPrototype} from "./util"
 import {validateFunctionCode} from "./validate"
 import {URIComponent} from "fast-uri"
 import {JSONType} from "./rules"
@@ -188,7 +188,7 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
         dynamicProps: props instanceof Name,
         dynamicItems: items instanceof Name,
       }
-      if (validate.source) validate.source.evaluated = evaluatedCode(validate.evaluated)
+      if (validate.source) validate.source.evaluated = evaluatedCode(gen, validate.evaluated)
     }
     sch.validate = validate
     return sch
@@ -205,14 +205,14 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
 
 function propsWithoutPrototype(ps?: EvaluatedProperties): EvaluatedProperties | undefined {
   if (typeof ps != "object") return ps
-  const hash: {[K in string]?: true} = Object.create(null)
+  const hash: {[K in string]?: true} = Object.create(nullPrototype)
   return Object.assign(hash, ps)
 }
 
-function evaluatedCode(evaluated: Evaluated): Code {
+function evaluatedCode(gen: CodeGen, evaluated: Evaluated): Code {
   const {props, ...rest} = evaluated
   if (typeof props != "object") return stringify(evaluated)
-  const ps = _`Object.assign(Object.create(null), ${stringify(props)})`
+  const ps = _`Object.assign(${emptyHash(gen)}, ${stringify(props)})`
   return _`Object.assign(${stringify(rest)}, {props: ${ps}})`
 }
 
