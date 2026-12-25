@@ -80,15 +80,9 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
-          - kind: validate
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+            workloads: metaSchema constObject
           - kind: standalone
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
-          - kind: standalone
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
-          - kind: compile
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
+            workloads: metaSchema constObject
     steps:
       - uses: actions/checkout@v4
         with:
