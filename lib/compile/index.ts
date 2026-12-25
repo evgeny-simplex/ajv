@@ -3,7 +3,6 @@ import type {
   AnySchemaObject,
   AnyValidateFunction,
   AsyncValidateFunction,
-  Evaluated,
   EvaluatedProperties,
   EvaluatedItems,
 } from "../types"
@@ -183,12 +182,12 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
     if (this.opts.unevaluated) {
       const {props, items} = schemaCxt
       validate.evaluated = {
-        props: props instanceof Name ? undefined : propsWithoutPrototype(props),
+        props: props instanceof Name ? undefined : props,
         items: items instanceof Name ? undefined : items,
         dynamicProps: props instanceof Name,
         dynamicItems: items instanceof Name,
       }
-      if (validate.source) validate.source.evaluated = evaluatedCode(validate.evaluated)
+      if (validate.source) validate.source.evaluated = stringify(validate.evaluated)
     }
     sch.validate = validate
     return sch
@@ -201,19 +200,6 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
   } finally {
     this._compilations.delete(sch)
   }
-}
-
-function propsWithoutPrototype(ps?: EvaluatedProperties): EvaluatedProperties | undefined {
-  if (typeof ps != "object") return ps
-  const record: {[K in string]?: true} = Object.create(Object.create(null))
-  return Object.assign(record, ps)
-}
-
-function evaluatedCode(evaluated: Evaluated): Code {
-  const {props, ...rest} = evaluated
-  if (typeof props != "object") return stringify(evaluated)
-  const ps = _`Object.assign(Object.create(Object.create(null)), ${stringify(props)})`
-  return _`Object.assign(${stringify(rest)}, {props: ${ps}})`
 }
 
 export function resolveRef(

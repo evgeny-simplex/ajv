@@ -69,7 +69,7 @@ const def: CodeKeywordDefinition = {
     }
 
     function unevaluatedDynamic(evaluatedProps: Name, key: Name): Code {
-      return _`!${evaluatedProps} || !${evaluatedProps}[${key}]`
+      return _`!${evaluatedProps} || ${evaluatedProps}[${key}] !== true`
     }
 
     function unevaluatedStatic(evaluatedProps: {[K in string]?: true}, key: Name): Code {
