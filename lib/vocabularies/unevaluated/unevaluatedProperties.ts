@@ -81,7 +81,10 @@ const def: CodeKeywordDefinition = {
       }
     }
 
-    function unevaluatedOwn(evaluatedProps: EvaluatedProperties | Name | undefined, key: Name): Code {
+    function unevaluatedOwn(
+      evaluatedProps: EvaluatedProperties | Name | undefined,
+      key: Name
+    ): Code {
       if (evaluatedProps === undefined || evaluatedProps === true) return nil
       return evaluatedProps instanceof Name
         ? unevaluatedDynamic(evaluatedProps, key)
