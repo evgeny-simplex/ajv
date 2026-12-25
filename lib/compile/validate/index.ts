@@ -25,6 +25,8 @@ import {
   checkStrictMode,
   unescapeJsonPointer,
   mergeEvaluated,
+  addSharedProps,
+  mergeSharedProps,
 } from "../util"
 import type {JSONType, Rule, RuleGroup} from "../rules"
 import {
@@ -214,7 +216,14 @@ function returnResults(it: SchemaCxt): void {
   }
 }
 
-function assignEvaluated({gen, evaluated, props, items}: SchemaCxt): void {
+function assignEvaluated(it: SchemaCxt): void {
+  const {gen, evaluated, sharedProps} = it
+  if (sharedProps !== undefined && it.props === undefined) {
+    it.props = sharedProps
+  } else if (sharedProps !== undefined && it.props !== true) {
+    it.props = mergeSharedProps(gen, sharedProps, it.props)
+  }
+  const {props, items} = it
   if (props instanceof Name) gen.assign(_`${evaluated}.props`, props)
   if (items instanceof Name) gen.assign(_`${evaluated}.items`, items)
 }
@@ -499,7 +508,13 @@ export class KeywordCxt implements KeywordErrorCxt {
     const subschema = getSubschema(this.it, appl)
     extendSubschemaData(subschema, this.it, appl)
     extendSubschemaMode(subschema, appl)
-    const nextContext = {...this.it, ...subschema, items: undefined, props: undefined}
+    const nextContext = {
+      ...this.it,
+      ...subschema,
+      items: undefined,
+      props: undefined,
+      sharedProps: undefined,
+    }
     subschemaCode(nextContext, valid)
     return nextContext
   }
@@ -509,6 +524,9 @@ export class KeywordCxt implements KeywordErrorCxt {
     if (!it.opts.unevaluated) return
     if (it.props !== true && schemaCxt.props !== undefined) {
       it.props = mergeEvaluated.props(gen, schemaCxt.props, it.props, toName)
+    }
+    if (it.props !== true && schemaCxt.sharedProps !== undefined) {
+      addSharedProps(it, schemaCxt.sharedProps)
     }
     if (it.items !== true && schemaCxt.items !== undefined) {
       it.items = mergeEvaluated.items(gen, schemaCxt.items, it.items, toName)

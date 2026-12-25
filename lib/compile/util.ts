@@ -168,6 +168,21 @@ export function setEvaluated(gen: CodeGen, props: Name, ps: {[K in string]?: tru
   Object.keys(ps).forEach((p) => gen.assign(_`${props}${getProperty(p)}`, true))
 }
 
+export function addSharedProps(it: SchemaCxt, props: Name): void {
+  if (it.sharedProps === undefined) it.sharedProps = props
+  else it.props = mergeSharedProps(it.gen, props, it.props)
+}
+
+export function mergeSharedProps(
+  gen: CodeGen,
+  shared: Name,
+  ps?: EvaluatedProperties | Name
+): EvaluatedProperties | Name {
+  let props = ps
+  if (!(props instanceof Name)) props = evaluatedPropsToName(gen, props)
+  return mergeEvaluated.props(gen, shared, props)
+}
+
 export const nullPrototype: object = Object.create(null)
 
 export function emptyObj(gen: CodeGen): Code {

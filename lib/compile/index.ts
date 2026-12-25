@@ -51,6 +51,7 @@ export interface SchemaCxt {
   // This flag is used to determine whether you can return validation result immediately after any error in case the option `allErrors` is not `true.
   // You only need to use it if you have many steps in your keywords and potentially can define multiple errors.
   props?: EvaluatedProperties | Name // properties evaluated by this schema - used by parent schema or assigned to validation function
+  sharedProps?: Name
   items?: EvaluatedItems | Name // last item evaluated by this schema - used by parent schema or assigned to validation function
   jtdDiscriminator?: string
   jtdMetadata?: boolean
@@ -85,6 +86,7 @@ export class SchemaEnv implements SchemaEnvArgs {
   readonly dynamicAnchors: {[Ref in string]?: true} = {}
   validate?: AnyValidateFunction
   validateName?: ValueScopeName
+  exposesSharedProps?: boolean
   serialize?: (data: unknown) => string
   serializeName?: ValueScopeName
   parse?: (data: string) => unknown
@@ -181,7 +183,7 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
       validate.source = {validateName, validateCode, scopeValues: gen._values}
     }
     if (this.opts.unevaluated) {
-      const {props, items} = schemaCxt
+      const {props, items, sharedProps} = schemaCxt
       const evaluated = evaluatedRecord(gen, {
         props: props instanceof Name ? undefined : props,
         items: items instanceof Name ? undefined : items,
@@ -190,6 +192,7 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
       })
       validate.evaluated = evaluated.ref
       if (validate.source) validate.source.evaluated = evaluated.code
+      sch.exposesSharedProps = sharedProps !== undefined && props === sharedProps
     }
     sch.validate = validate
     return sch

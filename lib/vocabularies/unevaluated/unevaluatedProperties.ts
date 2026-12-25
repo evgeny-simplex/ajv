@@ -3,8 +3,9 @@ import type {
   KeywordErrorDefinition,
   ErrorObject,
   AnySchema,
+  EvaluatedProperties,
 } from "../../types"
-import {_, not, and, Name, Code} from "../../compile/codegen"
+import {_, nil, not, and, Name, Code} from "../../compile/codegen"
 import {alwaysValidSchema, Type} from "../../compile/util"
 import N from "../../compile/names"
 
@@ -29,8 +30,20 @@ const def: CodeKeywordDefinition = {
     const {gen, schema, data, errsCount, it} = cxt
     /* istanbul ignore if */
     if (!errsCount) throw new Error("ajv implementation error")
-    const {allErrors, props} = it
-    if (props instanceof Name) {
+    const {allErrors, props, sharedProps} = it
+    if (sharedProps !== undefined && props !== true) {
+      const notAll =
+        props instanceof Name
+          ? and(_`${sharedProps} !== true`, _`${props} !== true`)
+          : _`${sharedProps} !== true`
+      gen.if(notAll, () =>
+        gen.forIn("key", data, (key: Name) =>
+          gen.if(and(unevaluatedOwn(props, key), unevaluatedDynamic(sharedProps, key)), () =>
+            unevaluatedPropCode(key)
+          )
+        )
+      )
+    } else if (props instanceof Name) {
       gen.if(_`${props} !== true`, () =>
         gen.forIn("key", data, (key: Name) =>
           gen.if(unevaluatedDynamic(props, key), () => unevaluatedPropCode(key))
@@ -66,6 +79,13 @@ const def: CodeKeywordDefinition = {
         )
         if (!allErrors) gen.if(not(valid), () => gen.break())
       }
+    }
+
+    function unevaluatedOwn(evaluatedProps: EvaluatedProperties | Name | undefined, key: Name): Code {
+      if (evaluatedProps === undefined || evaluatedProps === true) return nil
+      return evaluatedProps instanceof Name
+        ? unevaluatedDynamic(evaluatedProps, key)
+        : unevaluatedStatic(evaluatedProps, key)
     }
 
     function unevaluatedDynamic(evaluatedProps: Name, key: Name): Code {
