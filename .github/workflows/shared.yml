@@ -1,14 +1,12 @@
-name: prototype-free tables
+name: prototype-free tables, record on the shared prototype
 
 on:
   push:
-    branches: [ep/prototype-free-tables-ci]
-  workflow_dispatch:
-    inputs:
-      deadline:
-        description: measurement deadline per benchmark job, minutes
-        type: string
-        default: "18"
+    branches: [ep/pft-shared-ci2]
+
+env:
+  BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
+  HEAD_COMMIT: 8fa1cab267cf9718a55f18a6340eec7e8b153b69
 
 jobs:
   test:
@@ -32,7 +30,7 @@ jobs:
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
-          git worktree add --detach ../base 87cb07254668a6e98d3c89325c28f395b244bef8
+          git worktree add --detach ../base "$BASE_COMMIT"
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build > /dev/null)
           node scripts/ci/coverage.js
@@ -48,11 +46,36 @@ jobs:
         with:
           node-version: 22.x
       - name: new tests on master
-        run: bash scripts/ci/master.sh 87cb07254668a6e98d3c89325c28f395b244bef8 master
+        run: bash scripts/ci/master.sh "$BASE_COMMIT" master
+
+  spec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - commit: ce6826034de60eba2b345be63d0b0a19443efad5
+            label: pr2766
+          - commit: 949bef499dba8359e3b510b2edf55b6439cf96e3
+            label: strict
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: the spec of this variant on another commit
+        run: bash scripts/ci/spec-on.sh ${{ matrix.commit }} ${{ matrix.label }} "$HEAD_COMMIT" spec/issues/prototype_named_keys.spec.ts
 
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [87cb07254668a6e98d3c89325c28f395b244bef8, ce6826034de60eba2b345be63d0b0a19443efad5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,15 +85,12 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master twice and the branch
+      - name: build the base twice and the variant
         run: bash scripts/ci/builds-ci.sh
         env:
-          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
-      - name: generated code against master
+          BASE_COMMIT: ${{ matrix.base }}
+      - name: generated code against the base
         run: node scripts/ci/bytes.js
-      - name: generated code of each shape, master against the branch
-        run: node scripts/ci/code.js base head
 
   bench:
     runs-on: ubuntu-latest
@@ -78,21 +98,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - kind: validate
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
-          - kind: validate
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
-          - kind: validate
-            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
-          - kind: standalone
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
-          - kind: standalone
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
-          - kind: standalone
-            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
-          - kind: compile
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
+        kind: [validate, standalone]
+        workloads:
+          - refRecursiveProps refRecursive refDynamic constObject
+          - unevaluatedPatterns unevaluatedAnyOf metaSchema metaSchema2019
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,15 +110,12 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - name: build master twice and the branch
+      - name: build master twice and the variant
         run: bash scripts/ci/builds-ci.sh
-        env:
-          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
       - name: benchmark with confidence intervals
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
           KIND: ${{ matrix.kind }}
           WORKLOADS: ${{ matrix.workloads }}
-          DEADLINE_MIN: ${{ inputs.deadline || '18' }}
+          DEADLINE_MIN: "18"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
