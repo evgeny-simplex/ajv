@@ -32,6 +32,10 @@ on:
         description: measurement deadline per benchmark job, minutes
         type: string
         default: "18"
+      standalone:
+        description: measure validation with the standalone module of each build
+        type: boolean
+        default: false
 
 jobs:
   test:
@@ -175,7 +179,7 @@ jobs:
       - name: benchmark with confidence intervals
         run: node scripts/evaluated/bench-ci.js | tee bench.md
         env:
-          KIND: ${{ matrix.kind }}
+          KIND: ${{ matrix.kind == 'validate' && inputs.standalone && 'standalone' || matrix.kind }}
           WORKLOADS: ${{ matrix.workloads }}
           WORKLOADS_FILE: ${{ matrix.file }}
           DEADLINE_MIN: ${{ inputs.deadline }}

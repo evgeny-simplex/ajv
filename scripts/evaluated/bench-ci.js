@@ -11,8 +11,10 @@ const batchRounds = 4
 const deadline = Date.now() + Number(process.env.DEADLINE_MIN || 18) * 60000
 const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
+const standaloneScript = path.join(__dirname, "standalone.js")
 const configs = ["base", "base2", "head"]
 const resamples = 10000
+const validation = kind !== "compile"
 
 function random(seed) {
   return () => {
@@ -75,6 +77,30 @@ function measure(config, workload) {
 
 const rows = Object.fromEntries(names.map((n) => [n, {rounds: [], error: undefined}]))
 
+function standaloneModule(config, name) {
+  const dir = path.join(builds, config)
+  const file = path.join(dir, "standalone", `${name}.js`)
+  const out = spawnSync(process.execPath, [standaloneScript, dir, name, file], {
+    encoding: "utf8",
+    env: process.env,
+  })
+  if (out.status !== 0) throw new Error(`${config} ${name}: ${(out.stderr || "").slice(0, 200)}`)
+  return fs.readFileSync(file, "utf8").split(JSON.stringify(path.join(dir, "dist") + "/")).join("")
+}
+
+const sameCode = {}
+if (kind === "standalone") {
+  for (const name of names) {
+    try {
+      const [base, base2, head] = configs.map((config) => standaloneModule(config, name))
+      if (base !== base2) throw new Error("base and base2 generate different code")
+      sameCode[name] = base === head ? "same" : "changed"
+    } catch (e) {
+      rows[name].error = e.message
+    }
+  }
+}
+
 function runRound(name) {
   const row = rows[name]
   const ns = {}
@@ -101,6 +127,7 @@ function progress(text) {
 }
 
 for (const name of names) {
+  if (rows[name].error) continue
   try {
     for (let i = 0; i < initialRounds; i++) runRound(name)
     progress(`${name}: ${initialRounds} rounds, valid: ${evaluate(rows[name]).valid}`)
@@ -125,9 +152,9 @@ while (pending.length > 0 && Date.now() < deadline) {
   pending = pending.filter((n) => !rows[n].error && !evaluate(rows[n]).valid)
 }
 
-const unit = kind === "validate" ? "ns" : "ms"
-const scale = kind === "validate" ? 1 : 1e-6
-const num = (x) => (kind === "validate" ? x.toFixed(x < 10 ? 2 : 1) : (x * scale).toFixed(4))
+const unit = validation ? "ns" : "ms"
+const scale = validation ? 1 : 1e-6
+const num = (x) => (validation ? x.toFixed(x < 10 ? 2 : 1) : (x * scale).toFixed(4))
 const ci = ({median: m, low, high}, f) => `${f(m)} [${f(low)}, ${f(high)}]`
 const ratio = (x) => x.toFixed(3)
 const signed = (x) => (x >= 0 ? "+" : "") + num(x)
@@ -138,21 +165,24 @@ const lines = [
     " A row is valid when the A/A CI is within [0.97, 1.03], or, for a base under 2 ns per call," +
     " when the A/A difference CI is within ±0.1 ns.",
   "",
-  `| workload | base, ${unit} per call | head, ${unit} per call | head / base | added ${unit} | A/A | rounds | status |`,
-  "|---|---|---|---|---|---|---|---|",
+  `| workload | generated code | base, ${unit} per call | head, ${unit} per call | head / base | added ${unit} | A/A | rounds | status |`,
+  "|---|---|---|---|---|---|---|---|---|",
 ]
 const json = {}
 for (const name of names) {
   const row = rows[name]
+  const code = sameCode[name] || ""
   if (row.error) {
-    lines.push(`| ${name} | | | | | | ${row.rounds.length} | error: ${row.error.replace(/\|/g, "/")} |`)
+    lines.push(
+      `| ${name} | ${code} | | | | | | ${row.rounds.length} | error: ${row.error.replace(/\|/g, "/")} |`
+    )
     continue
   }
   const e = evaluate(row)
-  json[name] = {...e, rounds: row.rounds}
+  json[name] = {...e, code, rounds: row.rounds}
   const status = e.valid ? "valid" : "not measured (A/A CI too wide)"
   lines.push(
-    `| ${name} | ${num(e.baseNs)} | ${num(e.headNs)} | ${ci(e.speed, ratio)} | ${ci(
+    `| ${name} | ${code} | ${num(e.baseNs)} | ${num(e.headNs)} | ${ci(e.speed, ratio)} | ${ci(
       e.added,
       signed
     )} | ${ci(e.aa, ratio)} | ${row.rounds.length} | ${status} |`

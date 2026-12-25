@@ -53,6 +53,12 @@ function time(prepare, run) {
 }
 
 function measure() {
+  if (kind === "standalone") {
+    const validate = require(path.resolve(buildDir, "standalone", `${workloadName}.js`))
+    const {cases} = workloads.ajv[workloadName]
+    const correct = cases.every(([data, valid]) => validate(data) === valid)
+    return {...speed(validate, cases[0][0]), correct}
+  }
   const Ajv2020 = require(path.resolve(buildDir, "dist/2020")).default
   if (kind === "meta") {
     return {...time(() => new Ajv2020(options), (ajv) => ajv.getSchema(META)), correct: true}
