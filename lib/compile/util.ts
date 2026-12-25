@@ -180,7 +180,7 @@ export function setEvaluated(gen: CodeGen, props: Name, ps: {[K in string]?: tru
   Object.keys(ps).forEach((p) => gen.assign(_`${props}${getProperty(p)}`, true))
 }
 
-const nullPrototype: object = Object.create(null)
+export const nullPrototype: object = Object.create(null)
 
 export function emptyHash(gen: CodeGen): Code {
   const proto = gen.scopeValue("obj", {ref: nullPrototype, code: _`Object.create(null)`})
