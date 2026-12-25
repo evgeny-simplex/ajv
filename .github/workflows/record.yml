@@ -1,0 +1,81 @@
+name: fix 1 with a record variant
+
+on:
+  push:
+    branches: [ep/pft-fast-ci]
+
+env:
+  BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
+  HEAD_COMMIT: 4d4044696bc329af544a7ac6006c3560403e22b9
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build master twice and the variant
+        run: bash scripts/ci/builds-ci.sh
+      - name: generated code against master
+        run: node scripts/ci/bytes.js
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: validate
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: validate
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: validate
+            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+          - kind: standalone
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: standalone
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: standalone
+            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+          - kind: compile
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master twice and the variant
+        run: bash scripts/ci/builds-ci.sh
+      - name: benchmark with confidence intervals
+        run: node scripts/ci/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          DEADLINE_MIN: "18"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
