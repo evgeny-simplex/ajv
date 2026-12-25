@@ -1,0 +1,103 @@
+name: prototype keys fix 2
+
+on:
+  push:
+    branches: [ep/prototype-keys-fix2-ci]
+
+env:
+  BASE_COMMIT: 00df5d9b0db69cc1249e51a738b697400f8ea5d2
+  HEAD_COMMIT: c832634f1151094dce96566cc87dac7f3a846eb4
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18.x", "20.x", "22.x", "24.x"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: |
+          git worktree add --detach ../base "$BASE_COMMIT"
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          node scripts/ci/coverage.js
+
+  fix1:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: new tests on fix 1
+        run: bash scripts/ci/master.sh "$BASE_COMMIT" fix1
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build fix 1 twice and fix 2
+        run: bash scripts/ci/builds-ci.sh
+      - name: generated code against fix 1
+        run: node scripts/ci/bytes.js
+      - name: generated code of each shape, fix 1 against fix 2
+        run: node scripts/ci/code.js base head
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: validate
+            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
+          - kind: validate
+            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
+          - kind: standalone
+            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
+          - kind: standalone
+            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
+          - kind: compile
+            workloads: refRecursiveProps refPatterns unevaluatedPatterns refDynamic meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build fix 1 twice and fix 2
+        run: bash scripts/ci/builds-ci.sh
+      - name: benchmark with confidence intervals
+        run: node scripts/ci/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          DEADLINE_MIN: "18"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
