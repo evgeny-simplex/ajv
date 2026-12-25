@@ -14,10 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        base: [87cb07254668a6e98d3c89325c28f395b244bef8, ce6826034de60eba2b345be63d0b0a19443efad5]
-        workloads:
-          - unevaluatedPatterns unevaluatedAnyOf refRecursiveProps refDynamicProps
-          - refRecursive refDynamic uniqueStrings meta
+        base: [87cb07254668a6e98d3c89325c28f395b244bef8]
+        kind: [validate, standalone]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,7 +31,8 @@ jobs:
       - name: benchmark with confidence intervals
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
-          KIND: compile
-          WORKLOADS: ${{ matrix.workloads }}
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: metaSchema metaSchema2019
+          ROUNDS: "40"
           DEADLINE_MIN: "18"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
