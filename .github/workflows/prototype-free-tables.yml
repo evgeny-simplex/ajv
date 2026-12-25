@@ -66,7 +66,7 @@ jobs:
         run: bash scripts/ci/builds-ci.sh
         env:
           BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: origin/ep/prototype-free-tables
+          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
       - name: generated code against master
         run: node scripts/ci/bytes.js
       - name: generated code of each shape, master against the branch
@@ -78,9 +78,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [validate, standalone]
-        runner: [1, 2, 3]
-        workloads: ["refRecursiveProps refRecursive constObject"]
+        include:
+          - kind: validate
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: validate
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: validate
+            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+          - kind: standalone
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: standalone
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: standalone
+            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+          - kind: compile
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,7 +105,7 @@ jobs:
         run: bash scripts/ci/builds-ci.sh
         env:
           BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: origin/ep/prototype-free-tables
+          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
       - name: benchmark with confidence intervals
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
