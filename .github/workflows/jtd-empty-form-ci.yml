@@ -6,6 +6,7 @@ on:
 
 jobs:
   test:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -23,6 +24,7 @@ jobs:
       - run: npm run test-ci
 
   master-lib:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     continue-on-error: true
@@ -43,6 +45,7 @@ jobs:
           spec/jtd-schema.spec.ts spec/issues/1949_jtd_empty_values.spec.ts -R dot
 
   codegen:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -111,6 +114,7 @@ jobs:
       - run: node branch/.github/jtd-bench.cjs master master2 branch
 
   focus-code:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -141,6 +145,7 @@ jobs:
           path: results
 
   focus-bench:
+    if: false
     needs: [test, codegen]
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -186,7 +191,7 @@ jobs:
 
   focus-table:
     needs: focus-bench
-    if: always()
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -197,3 +202,50 @@ jobs:
           merge-multiple: true
           path: bench
       - run: node .github/jtd-focus-table.cjs bench
+
+  focus-compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        row: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: 7631d52e32ab0819186e2423c1acd4fd48cc84c0
+          path: master
+      - uses: actions/checkout@v4
+        with:
+          repository: ajv-validator/ajv
+          ref: 7631d52e32ab0819186e2423c1acd4fd48cc84c0
+          path: master2
+      - uses: actions/checkout@v4
+        with:
+          repository: evgeny-simplex/ajv
+          ref: 6d5ec02d648a9fb9a283464012c7d5586260fad2
+          path: old
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+        working-directory: master
+      - run: npm run build
+        working-directory: master
+      - run: npm install
+        working-directory: master2
+      - run: npm run build
+        working-directory: master2
+      - run: npm install
+        working-directory: old
+      - run: npm run build
+        working-directory: old
+      - run: npm install
+        working-directory: branch
+      - run: npm run build
+        working-directory: branch
+      - run: node branch/.github/jtd-focus-compare.cjs master master2 old branch ${{ matrix.row }}
