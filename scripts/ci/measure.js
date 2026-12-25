@@ -69,7 +69,13 @@ function measure() {
     return {...time(() => new Ajv2020(options), (ajv) => ajv.getSchema(META)), correct: true}
   }
   const {schema, cases, meta} = workloads.ajv[workloadName]
-  const validate = meta ? new Ajv2020(options).getSchema(META) : new Ajv2020(options).compile(schema)
+  const Ajv2019 = require(path.resolve(buildDir, "dist/2019")).default
+  const validate =
+    meta === "2019"
+      ? new Ajv2019(options).getSchema("https://json-schema.org/draft/2019-09/schema")
+      : meta
+      ? new Ajv2020(options).getSchema(META)
+      : new Ajv2020(options).compile(schema)
   const correct = cases.every(([data, valid]) => validate(data) === valid)
   if (kind === "compile") {
     const prepare = () => {

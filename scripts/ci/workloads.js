@@ -113,6 +113,41 @@ exports.ajv = {
       [{a: "x", z: 1}, false],
     ],
   },
+  refRecursiveProps: {
+    schema: {
+      type: "object",
+      properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},
+      $defs: {
+        c: {type: "object", $ref: "#", properties: {b: {type: "number"}}, unevaluatedProperties: false},
+      },
+    },
+    cases: [
+      [{a: "x", child: {a: "y", b: 1, child: {a: "z", b: 2, child: {a: "w", b: 3}}}}, true],
+      [{child: {z: 1}}, false],
+    ],
+  },
+  refPatterns: {
+    schema: {
+      type: "object",
+      $ref: "#/$defs/c",
+      patternProperties: {"^x-": true},
+      unevaluatedProperties: false,
+      $defs: {
+        c: {
+          type: "object",
+          anyOf: [
+            {required: ["a"], properties: {a: {$ref: "#/$defs/s"}}},
+            {required: ["b"], properties: {b: true}},
+          ],
+        },
+        s: {type: "string"},
+      },
+    },
+    cases: [
+      [{a: "s", ...keys("x-", 8)}, true],
+      [{a: "s", z: 1}, false],
+    ],
+  },
   constObject: {
     schema: {const: constant},
     cases: [
@@ -130,4 +165,9 @@ exports.ajv.metaSchema = {
     [{$id: "https://example.com/bench-meta", $defs: benchSchemas}, true],
     [{type: 1}, false],
   ],
+}
+
+exports.ajv.metaSchema2019 = {
+  meta: "2019",
+  cases: exports.ajv.metaSchema.cases,
 }

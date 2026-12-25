@@ -80,9 +80,13 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: metaSchema constObject
+            workloads: metaSchema metaSchema2019 constObject
+          - kind: validate
+            workloads: refRecursiveProps refRecursive refPatterns
           - kind: standalone
-            workloads: metaSchema constObject
+            workloads: metaSchema metaSchema2019 constObject
+          - kind: standalone
+            workloads: refRecursiveProps refRecursive refPatterns
     steps:
       - uses: actions/checkout@v4
         with:

@@ -13,6 +13,10 @@ const options = {strict: false, logger: false}
 const {schema, meta} = workloads.ajv[workloadName]
 
 function compiled(opts) {
+  if (meta === "2019") {
+    const ajv = new (require(path.join(dist, "2019")).default)(opts)
+    return {ajv, validate: ajv.getSchema("https://json-schema.org/draft/2019-09/schema")}
+  }
   const ajv = new Ajv2020(opts)
   const validate = meta ? ajv.getSchema(META) : ajv.compile(schema)
   return {ajv, validate}
