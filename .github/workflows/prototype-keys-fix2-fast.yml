@@ -75,13 +75,13 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
+            workloads: refRecursiveProps metaSchema refRecursive constObject
           - kind: validate
-            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
+            workloads: refDynamic refPatterns refDynamicProps unevaluatedAnyOf
           - kind: standalone
-            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
+            workloads: refRecursiveProps metaSchema refRecursive constObject
           - kind: standalone
-            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
+            workloads: refDynamic refPatterns refDynamicProps unevaluatedAnyOf
           - kind: compile
             workloads: refRecursiveProps refPatterns unevaluatedPatterns refDynamic meta
     steps:
