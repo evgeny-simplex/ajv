@@ -1,0 +1,64 @@
+name: coverage-tests
+
+on:
+  push:
+    branches: [ep/coverage-tests-ci]
+
+jobs:
+  test:
+    if: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18.x, 20.x, 22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: master-dist
+            repository: ajv-validator/ajv
+            ref: 4ee290546b81eb50e96c1fe0aaf5465f838114b1
+            tsnode: "{}"
+          - name: master-lib
+            repository: ajv-validator/ajv
+            ref: 4ee290546b81eb50e96c1fe0aaf5465f838114b1
+            tsnode: '{"allowJs":false}'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.ref }}
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: npm run build
+      - run: npm run json-tests
+      - run: npm link
+      - run: npm link --legacy-peer-deps ajv
+      - run: >-
+          npx nyc --reporter=text-summary --reporter=json-summary --reporter=json
+          npm run test-spec
+        env:
+          AJV_FULL_TEST: "true"
+          TS_NODE_COMPILER_OPTIONS: ${{ matrix.tsnode }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.name }}
+          path: coverage
