@@ -55,6 +55,11 @@ function time(prepare, run) {
 function measure() {
   if (kind === "standalone") {
     const validate = require(path.resolve(buildDir, "standalone", `${workloadName}.js`))
+    const builds = path.dirname(path.resolve(buildDir))
+    const foreign = Object.keys(require.cache).filter(
+      (f) => f.includes("/node_modules/ajv/") || (f.startsWith(builds) && !f.startsWith(path.resolve(buildDir) + "/"))
+    )
+    if (foreign.length > 0) throw new Error(`loaded outside the build: ${foreign[0]}`)
     const {cases} = workloads.ajv[workloadName]
     const correct = cases.every(([data, valid]) => validate(data) === valid)
     return {...speed(validate, cases[0][0]), correct}

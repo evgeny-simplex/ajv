@@ -85,6 +85,12 @@ function standaloneModule(config, name) {
     env: process.env,
   })
   if (out.status !== 0) throw new Error(`${config} ${name}: ${(out.stderr || "").slice(0, 200)}`)
+  const {functions, inModule, runtime} = JSON.parse(out.stdout)
+  process.stderr.write(
+    `${config} ${name}: ${functions} functions equal to the measured ones, ${inModule} in the module, runtime: ${
+      runtime.join(", ") || "none"
+    }, from ${path.join(dir, "dist")}\n`
+  )
   return fs.readFileSync(file, "utf8").split(JSON.stringify(path.join(dir, "dist") + "/")).join("")
 }
 
