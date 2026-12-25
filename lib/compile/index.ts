@@ -13,7 +13,13 @@ import {CodeGen, _, nil, stringify, Name, Code, ValueScopeName} from "./codegen"
 import ValidationError from "../runtime/validation_error"
 import N from "./names"
 import {LocalRefs, getFullPath, _getFullPath, inlineRef, normalizeId, resolveUrl} from "./resolve"
-import {schemaHasRulesButRef, unescapeFragment, emptyObj, nullPrototype} from "./util"
+import {
+  schemaHasRulesButRef,
+  unescapeFragment,
+  emptyObj,
+  nullPrototype,
+  SharedPropsName,
+} from "./util"
 import {validateFunctionCode} from "./validate"
 import {URIComponent} from "fast-uri"
 import {JSONType} from "./rules"
@@ -85,6 +91,7 @@ export class SchemaEnv implements SchemaEnvArgs {
   readonly dynamicAnchors: {[Ref in string]?: true} = {}
   validate?: AnyValidateFunction
   validateName?: ValueScopeName
+  sharedProps?: boolean
   serialize?: (data: unknown) => string
   serializeName?: ValueScopeName
   parse?: (data: string) => unknown
@@ -190,6 +197,7 @@ export function compileSchema(this: Ajv, sch: SchemaEnv): SchemaEnv {
       })
       validate.evaluated = evaluated.ref
       if (validate.source) validate.source.evaluated = evaluated.code
+      sch.sharedProps = props instanceof SharedPropsName
     }
     sch.validate = validate
     return sch
