@@ -78,15 +78,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - kind: validate
-            workloads: metaSchema metaSchema2019 constObject
-          - kind: validate
-            workloads: refRecursiveProps refRecursive refPatterns
-          - kind: standalone
-            workloads: metaSchema metaSchema2019 constObject
-          - kind: standalone
-            workloads: refRecursiveProps refRecursive refPatterns
+        kind: [validate, standalone]
+        runner: [1, 2, 3]
+        workloads: ["refRecursiveProps refRecursive constObject"]
     steps:
       - uses: actions/checkout@v4
         with:
