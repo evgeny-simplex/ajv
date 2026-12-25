@@ -4,8 +4,8 @@ const fs = require("fs")
 const path = require("path")
 const {execFileSync, spawnSync} = require("child_process")
 
-const base = "87cb07254668a6e98d3c89325c28f395b244bef8"
-const head = "origin/ep/prototype-free-tables"
+const base = process.env.BASE_COMMIT
+const head = process.env.HEAD_COMMIT
 const baseDir = path.resolve("../base")
 const git = (...args) => execFileSync("git", args, {encoding: "utf8"})
 

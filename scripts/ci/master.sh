@@ -4,9 +4,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 base="$1"
 label="$2"
-tests=origin/ep/prototype-free-tables
+tests="$HEAD_COMMIT"
 dir="$(dirname "$root")/$label"
-specs="$(git -C "$root" diff --name-only --diff-filter=A 87cb07254668a6e98d3c89325c28f395b244bef8 "$tests" -- 'spec/*.spec.ts')"
+specs="$(git -C "$root" diff --name-only --diff-filter=A "$base" "$tests" -- 'spec/*.spec.ts')"
 
 git -C "$root" worktree add --detach "$dir" "$base"
 cd "$dir"
