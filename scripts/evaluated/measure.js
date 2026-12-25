@@ -1,7 +1,7 @@
 "use strict"
 
 const path = require("path")
-const workloads = require("./workloads")
+const workloads = require(process.env.WORKLOADS_FILE || "./workloads")
 
 const [buildDir, workloadName, kind] = process.argv.slice(2)
 const META = "https://json-schema.org/draft/2020-12/schema"

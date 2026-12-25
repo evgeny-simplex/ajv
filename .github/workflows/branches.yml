@@ -3,6 +3,9 @@ name: branches
 on:
   push:
     branches: [ep/evaluated-branches-ci]
+    paths-ignore:
+      - ".github/workflows/**"
+      - "scripts/evaluated/**"
   workflow_dispatch:
     inputs:
       rounds:
@@ -25,7 +28,7 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -51,7 +54,7 @@ jobs:
 
   base:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -66,7 +69,7 @@ jobs:
 
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
