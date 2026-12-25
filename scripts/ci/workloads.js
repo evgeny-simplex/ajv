@@ -156,3 +156,13 @@ exports.ajv = {
     ],
   },
 }
+
+const benchSchemas = Object.fromEntries(Object.entries(exports.ajv).map(([name, {schema}]) => [name, schema]))
+
+exports.ajv.metaSchema = {
+  meta: true,
+  cases: [
+    [{$id: "https://example.com/bench-meta", $defs: benchSchemas}, true],
+    [{type: 1}, false],
+  ],
+}

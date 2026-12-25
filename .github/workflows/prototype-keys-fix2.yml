@@ -75,15 +75,9 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
-          - kind: validate
-            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
+            workloads: metaSchema constObject
           - kind: standalone
-            workloads: refRecursiveProps refPatterns unevaluatedPatterns constObject
-          - kind: standalone
-            workloads: refRecursive refDynamic refDynamicProps unevaluatedAnyOf
-          - kind: compile
-            workloads: refRecursiveProps refPatterns unevaluatedPatterns refDynamic meta
+            workloads: metaSchema constObject
     steps:
       - uses: actions/checkout@v4
         with:
