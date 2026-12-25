@@ -9,17 +9,19 @@ const results = fs
   .map((f) => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")))
   .sort((a, b) => a.row - b.row)
 
-const ci = ({median: m, ci: [lo, hi]}) => `${m.toFixed(3)} [${lo.toFixed(3)}, ${hi.toFixed(3)}]`
-console.log("Median over rounds of the per-round time ratio, 95% bootstrap CI (10000 resamples).")
-console.log("| Schema | rounds x calls | master ns | added ns | A/A | fix/master |")
-console.log("|---|---|---|---|---|---|")
+const show = ({median: m, ci: [lo, hi]}, d) => `${m.toFixed(d)} [${lo.toFixed(d)}, ${hi.toFixed(d)}]`
+console.log("Medians over rounds of per-round values, 95% bootstrap CI (10000 resamples).")
+console.log(
+  "| Schema | rounds x calls | master ns | added ns | A/A ns | A/A ratio | fix/master | valid by |"
+)
+console.log("|---|---|---|---|---|---|---|---|")
 for (const r of results) {
   if (!r.valid) {
-    console.log(`| ${r.name} | not measured | | | | |`)
+    console.log(`| ${r.name} | not measured | | | | | | |`)
     continue
   }
   console.log(
-    `| ${r.name} | ${r.rounds} x ${r.calls} | ${r.masterNs.toFixed(2)} | ${r.addedNs.toFixed(2)}` +
-      ` | ${ci(r.aa)} | ${ci(r.fix)} |`
+    `| ${r.name} | ${r.rounds} x ${r.calls} | ${r.masterNs.toFixed(2)} | ${show(r.addedNs, 2)}` +
+      ` | ${show(r.aaNs, 2)} | ${show(r.aa, 3)} | ${show(r.fix, 3)} | ${r.validBy} |`
   )
 }

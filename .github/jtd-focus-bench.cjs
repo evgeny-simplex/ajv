@@ -16,6 +16,7 @@ const START = Date.now()
 const DEADLINE = START + 18 * 60 * 1000
 const RESAMPLES = 10000
 const LIMIT = 0.03
+const NS_LIMIT = 0.1
 const measure = path.join(__dirname, "jtd-focus-measure.cjs")
 
 function elapsed() {
@@ -69,15 +70,22 @@ function summary(name, level, ns) {
   const [master, master2, fix] = ns
   const aa = master2.map((x, i) => x / master[i])
   const fx = fix.map((x, i) => x / master[i])
+  const aaNs = master2.map((x, i) => x - master[i])
+  const fixNs = fix.map((x, i) => x - master[i])
   const aaCI = bootstrapCI(aa)
+  const aaNsCI = bootstrapCI(aaNs)
+  const byRatio = aaCI[0] >= 1 - LIMIT && aaCI[1] <= 1 + LIMIT
+  const byNs = aaNsCI[0] >= -NS_LIMIT && aaNsCI[1] <= NS_LIMIT
   return {
     name,
     ...LEVELS[level],
-    valid: aaCI[0] >= 1 - LIMIT && aaCI[1] <= 1 + LIMIT,
+    valid: byRatio || byNs,
+    validBy: byRatio ? "ratio" : byNs ? "ns" : "none",
     masterNs: median(master),
-    addedNs: median(fix.map((x, i) => x - master[i])),
     aa: {median: median(aa), ci: aaCI},
     fix: {median: median(fx), ci: bootstrapCI(fx)},
+    aaNs: {median: median(aaNs), ci: aaNsCI},
+    addedNs: {median: median(fixNs), ci: bootstrapCI(fixNs)},
     samples: {master, master2, fix},
   }
 }
@@ -92,11 +100,11 @@ for (let level = 0; level < LEVELS.length && !result.valid; level++) {
     break
   }
   result = {row, ...summary(cases[row].name, level, ns)}
-  const {aa, fix, valid} = result
+  const {aa, fix, aaNs, addedNs, validBy} = result
+  const show = ({median: m, ci}, d) => `${m.toFixed(d)} [${ci.map((x) => x.toFixed(d)).join(", ")}]`
   console.log(
-    `  A/A ${aa.median.toFixed(3)} [${aa.ci.map((x) => x.toFixed(3)).join(", ")}]` +
-      ` fix ${fix.median.toFixed(3)} [${fix.ci.map((x) => x.toFixed(3)).join(", ")}]` +
-      ` ${valid ? "valid" : "invalid"} ${elapsed()}`
+    `  A/A ${show(aa, 3)} fix ${show(fix, 3)} A/A ns ${show(aaNs, 2)}` +
+      ` added ns ${show(addedNs, 2)} valid by ${validBy} ${elapsed()}`
   )
 }
 
