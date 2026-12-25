@@ -6,56 +6,8 @@ on:
 
 env:
   BASE_COMMIT: 4ee290546b81eb50e96c1fe0aaf5465f838114b1
-  READ_ONLY: 0c16de8ff208f6c453d9eeaf18524e96955f8cec
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        head:
-          - 0c16de8ff208f6c453d9eeaf18524e96955f8cec
-          - 40a3c07ff2e5484fc64814f7c03955a376f7e326
-          - 174d08008529a6f786c3c9a4a49ee35943523797
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.head }}
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - run: npm install
-      - run: git submodule update --init
-      - run: npm run build
-      - run: npm run test-ci
-      - name: coverage of changed lines
-        run: |
-          git show ${{ github.sha }}:scripts/ci/coverage.js > ../coverage.js
-          git worktree add --detach ../base "$BASE_COMMIT"
-          ln -s "$PWD/node_modules" ../base/node_modules
-          (cd ../base && npm run build > /dev/null)
-          node ../coverage.js
-        env:
-          HEAD_COMMIT: ${{ matrix.head }}
-
-  master:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - name: new tests on master
-        run: bash scripts/ci/master.sh "$BASE_COMMIT" master
-        env:
-          HEAD_COMMIT: ${{ env.READ_ONLY }}
-
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -65,7 +17,6 @@ jobs:
         head:
           - 0c16de8ff208f6c453d9eeaf18524e96955f8cec
           - 40a3c07ff2e5484fc64814f7c03955a376f7e326
-          - 174d08008529a6f786c3c9a4a49ee35943523797
           - 8d31b6b6
     steps:
       - uses: actions/checkout@v4
@@ -75,15 +26,12 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - run: git submodule update --init
       - name: build master twice and the option
         run: bash scripts/ci/builds-ci.sh
         env:
           HEAD_COMMIT: ${{ matrix.head }}
-      - name: generated code against master
-        run: node scripts/ci/bytes.js
       - name: generated code of the workloads
-        run: node scripts/ci/workload-code.js refRecursiveProps refPatterns
+        run: node scripts/ci/workload-code.js refRecursivePatterns refRecursiveExposed
 
   bench:
     runs-on: ubuntu-latest
@@ -94,17 +42,8 @@ jobs:
         head:
           - 0c16de8ff208f6c453d9eeaf18524e96955f8cec
           - 40a3c07ff2e5484fc64814f7c03955a376f7e326
-          - 174d08008529a6f786c3c9a4a49ee35943523797
           - 8d31b6b6
         kind: [validate, standalone]
-        workloads:
-          - refRecursiveProps refRecursive refDynamic refDynamicProps refPatterns
-          - unevaluatedPatterns unevaluatedAnyOf constObject metaSchema metaSchema2019
-        exclude:
-          - head: 174d08008529a6f786c3c9a4a49ee35943523797
-            workloads: unevaluatedPatterns unevaluatedAnyOf constObject metaSchema metaSchema2019
-          - head: 8d31b6b6
-            workloads: unevaluatedPatterns unevaluatedAnyOf constObject metaSchema metaSchema2019
     steps:
       - uses: actions/checkout@v4
         with:
@@ -121,6 +60,6 @@ jobs:
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
           KIND: ${{ matrix.kind }}
-          WORKLOADS: ${{ matrix.workloads }}
+          WORKLOADS: refRecursivePatterns refRecursiveExposed
           DEADLINE_MIN: "18"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"

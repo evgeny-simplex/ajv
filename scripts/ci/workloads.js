@@ -171,3 +171,32 @@ exports.ajv.metaSchema2019 = {
   meta: "2019",
   cases: exports.ajv.metaSchema.cases,
 }
+
+exports.ajv.refRecursivePatterns = {
+  schema: {
+    type: "object",
+    properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},
+    $defs: {
+      c: {type: "object", $ref: "#", patternProperties: {"^x-": true}, unevaluatedProperties: false},
+    },
+  },
+  cases: [
+    [{a: "x", child: {a: "y", "x-1": 1, child: {a: "z", "x-2": 2, child: {a: "w", "x-3": 3}}}}, true],
+    [{child: {z: 1}}, false],
+  ],
+}
+
+exports.ajv.refRecursiveExposed = {
+  schema: {
+    type: "object",
+    properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},
+    $defs: {
+      c: {type: "object", allOf: [{$ref: "#/$defs/d"}], unevaluatedProperties: false},
+      d: {$ref: "#", properties: {b: {type: "number"}}},
+    },
+  },
+  cases: [
+    [{a: "x", child: {a: "y", b: 1, child: {a: "z", b: 2, child: {a: "w", b: 3}}}}, true],
+    [{child: {z: 1}}, false],
+  ],
+}
