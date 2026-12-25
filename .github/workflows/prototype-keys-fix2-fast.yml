@@ -1,12 +1,12 @@
-name: prototype keys fix 2
+name: prototype keys fix 2, fast record
 
 on:
   push:
-    branches: [ep/prototype-keys-fix2-ci]
+    branches: [ep/prototype-keys-fix2-fast-ci]
 
 env:
   BASE_COMMIT: 00df5d9b0db69cc1249e51a738b697400f8ea5d2
-  HEAD_COMMIT: c832634f1151094dce96566cc87dac7f3a846eb4
+  HEAD_COMMIT: b67a544dc29326f769da614d1a483ee3262b1c0e
 
 jobs:
   test:
