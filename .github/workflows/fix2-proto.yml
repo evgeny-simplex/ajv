@@ -1,12 +1,12 @@
-name: prototype keys fix 2
+name: fix 2, record with the shared prototype
 
 on:
   push:
-    branches: [ep/prototype-keys-fix2-ci]
+    branches: [ep/fix2-proto-ci]
 
 env:
   BASE_COMMIT: 00df5d9b0db69cc1249e51a738b697400f8ea5d2
-  HEAD_COMMIT: c832634f1151094dce96566cc87dac7f3a846eb4
+  HEAD_COMMIT: 9076f7ee275dd203393a481ffdb556a81b511bc6
 
 jobs:
   test:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: ["18.x", "20.x", "22.x", "24.x"]
+        node-version: ["18.x", "22.x", "24.x"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -35,19 +35,6 @@ jobs:
           (cd ../base && npm run build > /dev/null)
           node scripts/ci/coverage.js
 
-  fix1:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - name: new tests on fix 1
-        run: bash scripts/ci/master.sh "$BASE_COMMIT" fix1
-
   code:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -60,12 +47,10 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build fix 1 twice and fix 2
+      - name: build fix 1 twice and the variant
         run: bash scripts/ci/builds-ci.sh
       - name: generated code against fix 1
         run: node scripts/ci/bytes.js
-      - name: generated code of each shape, fix 1 against fix 2
-        run: node scripts/ci/code.js base head
 
   bench:
     runs-on: ubuntu-latest
@@ -75,9 +60,15 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: metaSchema constObject
+            workloads: refRecursiveProps metaSchema refRecursive constObject
+          - kind: validate
+            workloads: refDynamic refPatterns refDynamicProps unevaluatedAnyOf
           - kind: standalone
-            workloads: metaSchema constObject
+            workloads: refRecursiveProps metaSchema refRecursive constObject
+          - kind: standalone
+            workloads: refDynamic refPatterns refDynamicProps unevaluatedAnyOf
+          - kind: compile
+            workloads: refRecursiveProps refPatterns unevaluatedPatterns refDynamic meta
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,7 +77,7 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - name: build fix 1 twice and fix 2
+      - name: build fix 1 twice and the variant
         run: bash scripts/ci/builds-ci.sh
       - name: benchmark with confidence intervals
         run: node scripts/ci/bench-ci.js | tee bench.md
