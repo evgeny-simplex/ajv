@@ -3,9 +3,8 @@ const path = require("path")
 const cases = require("./jtd-focus-cases.cjs")
 
 const [dir, index, calls] = process.argv.slice(2)
-const Ajv = require(path.resolve(dir, "dist/jtd"))
-const {schema, data} = cases[Number(index)]
-const validate = new Ajv().compile(schema)
+const {data} = cases[Number(index)]
+const validate = require(path.resolve(dir, "standalone", `${index}.js`))
 const N = Number(calls)
 const BATCHES = 5
 

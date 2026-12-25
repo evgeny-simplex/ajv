@@ -145,8 +145,6 @@ jobs:
           path: results
 
   focus-bench:
-    if: false
-    needs: [test, codegen]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -191,7 +189,7 @@ jobs:
 
   focus-table:
     needs: focus-bench
-    if: false
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -204,6 +202,7 @@ jobs:
       - run: node .github/jtd-focus-table.cjs bench
 
   focus-compare:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:

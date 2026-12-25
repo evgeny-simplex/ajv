@@ -12,16 +12,17 @@ const results = fs
 const show = ({median: m, ci: [lo, hi]}, d) => `${m.toFixed(d)} [${lo.toFixed(d)}, ${hi.toFixed(d)}]`
 console.log("Medians over rounds of per-round values, 95% bootstrap CI (10000 resamples).")
 console.log(
-  "| Schema | rounds x calls | master ns | added ns | A/A ns | A/A ratio | fix/master | valid by |"
+  "| Schema | code | rounds x calls | master ns | added ns | A/A ns | A/A ratio | fix/master | valid by |"
 )
-console.log("|---|---|---|---|---|---|---|---|")
+console.log("|---|---|---|---|---|---|---|---|---|")
 for (const r of results) {
   if (!r.valid) {
-    console.log(`| ${r.name} | not measured | | | | | | |`)
+    console.log(`| ${r.name} | ${r.code} | not measured | | | | | | |`)
     continue
   }
   console.log(
-    `| ${r.name} | ${r.rounds} x ${r.calls} | ${r.masterNs.toFixed(2)} | ${show(r.addedNs, 2)}` +
-      ` | ${show(r.aaNs, 2)} | ${show(r.aa, 3)} | ${show(r.fix, 3)} | ${r.validBy} |`
+    `| ${r.name} | ${r.code} | ${r.rounds} x ${r.calls} | ${r.masterNs.toFixed(2)}` +
+      ` | ${show(r.addedNs, 2)} | ${show(r.aaNs, 2)} | ${show(r.aa, 3)} | ${show(r.fix, 3)}` +
+      ` | ${r.validBy} |`
   )
 }

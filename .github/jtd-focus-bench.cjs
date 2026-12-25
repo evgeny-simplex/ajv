@@ -28,6 +28,20 @@ function nsPerCall(dir, index, calls) {
   return Number(out.toString())
 }
 
+const standalone = path.join(__dirname, "jtd-focus-standalone.cjs")
+
+function moduleCode(dir) {
+  const file = path.resolve(dir, "standalone", `${row}.js`)
+  execFileSync(process.execPath, [standalone, dir, String(row), file])
+  const dist = JSON.stringify(path.resolve(dir, "dist") + "/")
+  return fs.readFileSync(file, "utf8").split(dist).join("")
+}
+
+const [masterCode, master2Code, fixCode] = builds.map(moduleCode)
+if (masterCode !== master2Code) throw new Error("master builds generate different code")
+const code = masterCode === fixCode ? "same" : "changed"
+console.log(`generated code: ${code}`)
+
 function median(xs) {
   const s = [...xs].sort((a, b) => a - b)
   return s[s.length >> 1]
@@ -75,7 +89,7 @@ function summary(name, level, ns) {
   const aaCI = bootstrapCI(aa)
   const aaNsCI = bootstrapCI(aaNs)
   const byRatio = aaCI[0] >= 1 - LIMIT && aaCI[1] <= 1 + LIMIT
-  const byNs = aaNsCI[0] >= -NS_LIMIT && aaNsCI[1] <= NS_LIMIT
+  const byNs = median(master) < 2 && aaNsCI[0] >= -NS_LIMIT && aaNsCI[1] <= NS_LIMIT
   return {
     name,
     ...LEVELS[level],
@@ -90,7 +104,7 @@ function summary(name, level, ns) {
   }
 }
 
-let result = {row, name: cases[row].name, valid: false}
+let result = {row, code, name: cases[row].name, valid: false}
 for (let level = 0; level < LEVELS.length && !result.valid; level++) {
   const {rounds, calls} = LEVELS[level]
   console.log(`${cases[row].name}: ${rounds} rounds x ${calls} calls ${elapsed()}`)
@@ -99,7 +113,7 @@ for (let level = 0; level < LEVELS.length && !result.valid; level++) {
     console.log(`  deadline reached ${elapsed()}`)
     break
   }
-  result = {row, ...summary(cases[row].name, level, ns)}
+  result = {row, code, ...summary(cases[row].name, level, ns)}
   const {aa, fix, aaNs, addedNs, validBy} = result
   const show = ({median: m, ci}, d) => `${m.toFixed(d)} [${ci.map((x) => x.toFixed(d)).join(", ")}]`
   console.log(
