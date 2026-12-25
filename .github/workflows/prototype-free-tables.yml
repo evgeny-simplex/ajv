@@ -1,0 +1,111 @@
+name: prototype-free tables
+
+on:
+  push:
+    branches: [ep/prototype-free-tables-ci]
+  workflow_dispatch:
+    inputs:
+      deadline:
+        description: measurement deadline per benchmark job, minutes
+        type: string
+        default: "18"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18.x", "20.x", "22.x", "24.x"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: |
+          git worktree add --detach ../base 87cb07254668a6e98d3c89325c28f395b244bef8
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          node scripts/ci/coverage.js
+
+  master:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - name: new tests on master
+        run: bash scripts/ci/master.sh 87cb07254668a6e98d3c89325c28f395b244bef8 master
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build master twice and the branch
+        run: bash scripts/ci/builds-ci.sh
+        env:
+          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
+          HEAD_COMMIT: origin/ep/prototype-free-tables
+      - name: generated code against master
+        run: node scripts/ci/bytes.js
+      - name: generated code of each shape, master against the branch
+        run: node scripts/ci/code.js base head
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - kind: validate
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: validate
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: standalone
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - kind: standalone
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - kind: compile
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master twice and the branch
+        run: bash scripts/ci/builds-ci.sh
+        env:
+          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
+          HEAD_COMMIT: origin/ep/prototype-free-tables
+      - name: benchmark with confidence intervals
+        run: node scripts/ci/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          DEADLINE_MIN: ${{ inputs.deadline || '18' }}
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
