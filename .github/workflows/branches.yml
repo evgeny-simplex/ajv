@@ -24,9 +24,18 @@ on:
         description: benchmark only these validation workloads, separated by spaces
         type: string
         default: "staticPatterns oneOfItemsPlain anyOfRefs anyOfRefsPlain metaValidate ifThenItemsPlain"
+      ci_bench:
+        description: only the benchmark with confidence intervals, in a job matrix
+        type: boolean
+        default: false
+      deadline:
+        description: measurement deadline per benchmark job, minutes
+        type: string
+        default: "18"
 
 jobs:
   test:
+    if: ${{ !inputs.ci_bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -53,6 +62,7 @@ jobs:
           node scripts/evaluated/coverage.js
 
   base:
+    if: ${{ !inputs.ci_bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -68,6 +78,7 @@ jobs:
         run: bash scripts/evaluated/master.sh 1ef0f441d2364735ba5649b6b1241ebc04eb0eab master
 
   bench:
+    if: ${{ !inputs.ci_bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -103,3 +114,75 @@ jobs:
           path: |
             bench.md
             bench.json
+
+  bench-ci:
+    if: ${{ inputs.ci_bench }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: evaluated tracking, validation 1
+            base: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            head: origin/ep/evaluated-tracking
+            file: ./workloads
+            kind: validate
+            workloads: staticPatterns anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs
+          - name: evaluated tracking, validation 2
+            base: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            head: origin/ep/evaluated-tracking
+            file: ./workloads
+            kind: validate
+            workloads: anyOfRefsPlain ifThenItems ifThenItemsPlain oneOfItemsPlain metaValidate
+          - name: evaluated tracking, compilation
+            base: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            head: origin/ep/evaluated-tracking
+            file: ./workloads
+            kind: compile
+            workloads: anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs ifThenItems oneOfItemsPlain meta
+          - name: "#2751, validation 1"
+            base: 1ef0f441d2364735ba5649b6b1241ebc04eb0eab
+            head: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            file: ./workloads2751
+            kind: validate
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+          - name: "#2751, validation 2"
+            base: 1ef0f441d2364735ba5649b6b1241ebc04eb0eab
+            head: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            file: ./workloads2751
+            kind: validate
+            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
+          - name: "#2751, compilation"
+            base: 1ef0f441d2364735ba5649b6b1241ebc04eb0eab
+            head: 4e86b856bc792fabb1cd250dd3f63b88aac8e612
+            file: ./workloads2751
+            kind: compile
+            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers refRecursive refDynamic meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build base, base2 and head
+        run: bash scripts/evaluated/builds-ci.sh
+        env:
+          BASE_COMMIT: ${{ matrix.base }}
+          HEAD_COMMIT: ${{ matrix.head }}
+      - name: benchmark with confidence intervals
+        run: node scripts/evaluated/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          WORKLOADS_FILE: ${{ matrix.file }}
+          DEADLINE_MIN: ${{ inputs.deadline }}
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bench ${{ strategy.job-index }}
+          path: |
+            bench.md
+            bench-ci.json
