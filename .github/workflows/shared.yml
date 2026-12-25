@@ -32,7 +32,6 @@ jobs:
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
           KIND: ${{ matrix.kind }}
-          WORKLOADS: metaSchema metaSchema2019
-          ROUNDS: "40"
+          WORKLOADS: uniqueStrings uniqueStrings5 uniqueNumbers uniqueStringsNumbers refPatterns
           DEADLINE_MIN: "18"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
