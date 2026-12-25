@@ -35,6 +35,24 @@ const shapes = {
     $defs: {c: {type: "object", $ref: "#", patternProperties: {"^x-": true}, unevaluatedProperties: false}},
   },
   "uniqueItems with string items": {type: "array", items: {type: "string"}, uniqueItems: true},
+  "$ref to the root with properties": {
+    type: "object",
+    properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},
+    $defs: {c: {type: "object", $ref: "#", properties: {b: {type: "number"}}, unevaluatedProperties: false}},
+  },
+  "patternProperties after $ref to a compiled schema with anyOf": {
+    type: "object",
+    $ref: "#/$defs/c",
+    patternProperties: {"^x-": true},
+    unevaluatedProperties: false,
+    $defs: {
+      c: {
+        type: "object",
+        anyOf: [{required: ["a"], properties: {a: {$ref: "#/$defs/s"}}}, {required: ["b"], properties: {b: true}}],
+      },
+      s: {type: "string"},
+    },
+  },
   "$ref to the root with unevaluatedProperties (record line)": {
     type: "object",
     properties: {a: {type: "string"}, child: {$ref: "#/$defs/c"}},

@@ -1,14 +1,12 @@
-name: prototype-free tables
+name: shared evaluated records
 
 on:
   push:
-    branches: [ep/prototype-free-tables-ci]
-  workflow_dispatch:
-    inputs:
-      deadline:
-        description: measurement deadline per benchmark job, minutes
-        type: string
-        default: "18"
+    branches: [ep/shared-evaluated-records-ci]
+
+env:
+  BASE_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
+  HEAD_COMMIT: 5247b22b00e3c1e860a1c5794766532fe9608dac
 
 jobs:
   test:
@@ -32,12 +30,12 @@ jobs:
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
-          git worktree add --detach ../base 87cb07254668a6e98d3c89325c28f395b244bef8
+          git worktree add --detach ../base "$BASE_COMMIT"
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build > /dev/null)
           node scripts/ci/coverage.js
 
-  master:
+  fix1:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -47,8 +45,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
-      - name: new tests on master
-        run: bash scripts/ci/master.sh 87cb07254668a6e98d3c89325c28f395b244bef8 master
+      - name: new tests on fix 1
+        run: bash scripts/ci/master.sh "$BASE_COMMIT" fix1
 
   code:
     runs-on: ubuntu-latest
@@ -62,14 +60,11 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master twice and the branch
+      - name: build fix 1 twice and fix 2
         run: bash scripts/ci/builds-ci.sh
-        env:
-          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
-      - name: generated code against master
+      - name: generated code against fix 1
         run: node scripts/ci/bytes.js
-      - name: generated code of each shape, master against the branch
+      - name: generated code of each shape, fix 1 against fix 2
         run: node scripts/ci/code.js base head
 
   bench:
@@ -80,19 +75,15 @@ jobs:
       matrix:
         include:
           - kind: validate
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+            workloads: refRecursiveProps refRecursive refDynamic refPatterns constObject
           - kind: validate
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
-          - kind: validate
-            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+            workloads: metaSchema metaSchema2019 unevaluatedPatterns unevaluatedAnyOf refDynamicProps
           - kind: standalone
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueStrings5 uniqueNumbers
+            workloads: refRecursiveProps refRecursive refDynamic refPatterns constObject
           - kind: standalone
-            workloads: uniqueStringsNumbers refRecursive refDynamic refDynamicProps constObject
-          - kind: standalone
-            workloads: metaSchema metaSchema2019 refRecursiveProps refPatterns
+            workloads: metaSchema metaSchema2019 unevaluatedPatterns unevaluatedAnyOf refDynamicProps
           - kind: compile
-            workloads: unevaluatedPatterns unevaluatedAnyOf uniqueStrings uniqueNumbers refRecursive refDynamic meta
+            workloads: refRecursive refDynamic unevaluatedPatterns unevaluatedAnyOf meta
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,15 +92,12 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - name: build master twice and the branch
+      - name: build fix 1 twice and fix 2
         run: bash scripts/ci/builds-ci.sh
-        env:
-          BASE_COMMIT: 87cb07254668a6e98d3c89325c28f395b244bef8
-          HEAD_COMMIT: 50c6689555df5e8bfb2a427fb39d4409f1a86c15
       - name: benchmark with confidence intervals
         run: node scripts/ci/bench-ci.js | tee bench.md
         env:
           KIND: ${{ matrix.kind }}
           WORKLOADS: ${{ matrix.workloads }}
-          DEADLINE_MIN: ${{ inputs.deadline || '18' }}
+          DEADLINE_MIN: "18"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
