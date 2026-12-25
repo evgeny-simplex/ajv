@@ -1,0 +1,46 @@
+name: emptyObj rename
+
+on:
+  push:
+    branches: [ep/rename-ci]
+
+env:
+  BASE_COMMIT: 00df5d9b0db69cc1249e51a738b697400f8ea5d2
+  HEAD_COMMIT: 84ec3d8868ba25b76ce306495344101dd345623a
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18.x", "20.x", "22.x", "24.x"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build fix 1 before and after the rename
+        run: bash scripts/ci/builds-ci.sh
+      - name: generated code, before and after the rename
+        run: node scripts/ci/rename.js
