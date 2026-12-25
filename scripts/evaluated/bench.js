@@ -10,7 +10,7 @@ const builds = path.resolve(__dirname, "../../../builds")
 const measureScript = path.join(__dirname, "measure.js")
 
 const order = ["base", "base2", "head"]
-const configs = fs.readdirSync(builds).sort((a, b) => order.indexOf(a) - order.indexOf(b))
+const configs = order.filter((name) => fs.existsSync(path.join(builds, name)))
 const comparisons = configs.slice(1).map((name) => [name, "base"])
 
 const selected = (process.env.WORKLOADS || "").split(" ").filter(Boolean)
