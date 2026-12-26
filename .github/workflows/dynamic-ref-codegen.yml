@@ -1,0 +1,30 @@
+name: dynamic ref codegen
+
+on:
+  push:
+    branches: [ep/dynamic-ref-codegen-ci]
+
+jobs:
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        base: [fd1e0646, 1162e870]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build base ${{ matrix.base }} and head 2cc726f7
+        run: bash scripts/ci/builds-ci.sh
+        env:
+          BASE_COMMIT: ${{ matrix.base }}
+          HEAD_COMMIT: 2cc726f77d5fb55b6dfd9e30d1c2c3f608136577
+      - name: generated code of head against base
+        run: node scripts/ci/rename.js
