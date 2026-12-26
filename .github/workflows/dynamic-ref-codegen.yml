@@ -21,10 +21,10 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build base ${{ matrix.base }} and head e1f0fe4c
+      - name: build base ${{ matrix.base }} and head d3e1bbd8
         run: bash scripts/ci/builds-ci.sh
         env:
           BASE_COMMIT: ${{ matrix.base }}
-          HEAD_COMMIT: e1f0fe4ca5d76eaeb43aa5bb1664ff8923cbda8e
+          HEAD_COMMIT: d3e1bbd8520dd9c510f14892bf1e39e310e7252b
       - name: generated code of head against base
         run: node scripts/ci/rename.js
