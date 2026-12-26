@@ -4,15 +4,10 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 builds="$(dirname "$root")/builds"
 declare -A commits=(
-  [master]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
-  [master2]=e504feba51ce49228bc5ff6ac3e6eed8441a3b30
-  [head]="$(git -C "$root" rev-parse HEAD)"
-  [equality]="$(git -C "$root" rev-parse origin/ep/prototype-keys-equality)"
+  [master]=776dd85807fffa0c82da6a7f4f824cd080f9d37c
+  [master2]=776dd85807fffa0c82da6a7f4f824cd080f9d37c
+  [head]="$(git -C "$root" rev-parse origin/ep/data-format-own-check)"
 )
-
-for spec in ${EXTRA_BUILDS:-}; do
-  commits[${spec%%=*}]="${spec#*=}"
-done
 
 mkdir -p "$builds"
 for build in "${!commits[@]}"; do

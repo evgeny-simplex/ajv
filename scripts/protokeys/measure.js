@@ -70,10 +70,18 @@ function measure() {
   if (kind === "meta") {
     return {...time(() => new Ajv2020(options), (ajv) => ajv.getSchema(META)), correct: true}
   }
-  const {schema, cases, standalone, formats} = workloads.ajv[workloadName]
-  const validate = standalone
-    ? compileStandalone(Ajv2020, schema, formats)
-    : new Ajv2020(options).compile(schema)
+  const {schema, cases, standalone, inProcess, formats} = workloads.ajv[workloadName]
+  let validate
+  if (standalone) {
+    validate = compileStandalone(Ajv2020, schema, formats)
+  } else if (inProcess) {
+    const {fullFormats} = require("ajv-formats/dist/formats")
+    const ajv = new Ajv2020({...options, $data: true})
+    for (const name in fullFormats) ajv.addFormat(name, fullFormats[name])
+    validate = ajv.compile(schema)
+  } else {
+    validate = new Ajv2020(options).compile(schema)
+  }
   const correct = cases.every(([data, valid]) => validate(data) === valid)
   if (kind === "compile") {
     const prepare = () => {
