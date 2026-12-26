@@ -1,0 +1,86 @@
+name: review 2765
+
+on:
+  push:
+    branches: [ep/review-2765-ci]
+
+env:
+  BASE_COMMIT: e314616f
+  HEAD_COMMIT: 41bdb067
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18.x", "22.x", "24.x"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.HEAD_COMMIT }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  master:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ env.HEAD_COMMIT }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: library of master, tests of the PR
+        run: git checkout ${{ env.BASE_COMMIT }} -- lib
+      - run: npm run build
+      - name: the new tests on master
+        run: |
+          set +e
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/coercion.spec.ts -R spec
+          echo "exit code $?"
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - run: bash scripts/ci/builds-ci.sh
+      - name: generated code of the PR against master
+        run: node scripts/ci/compare-coerce.js
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: bash scripts/ci/builds-ci.sh
+      - name: benchmark with confidence intervals
+        run: node scripts/ci/bench-ci.js | tee bench.md
+        env:
+          MEASURE_SCRIPT: measure-coerce.js
+          WORKLOADS: nullableScalars nullableCoerced unionScalars singleTypeUnwrap coerceTypesTrue
+          DEADLINE_MIN: "18"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
