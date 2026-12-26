@@ -1,0 +1,42 @@
+name: fast-deep-equal 3.1.5
+
+on:
+  push:
+    branches: [ep/fast-deep-equal-3.1.5-ci]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18.x", "20.x", "22.x", "24.x"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: npm install
+      - run: npm ls fast-deep-equal
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+
+  fde-3-1-3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: npm install --no-save fast-deep-equal@3.1.3
+      - run: npm ls fast-deep-equal
+      - run: npm run build
+      - name: the new test fails with fast-deep-equal 3.1.3
+        run: |
+          set +e
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/issues/2624_equal_data_keys.spec.ts -R spec
+          test $? -ne 0
