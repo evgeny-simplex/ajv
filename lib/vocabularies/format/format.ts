@@ -8,6 +8,7 @@ import type {
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
 import {_, str, nil, or, Code, getProperty, regexpCode} from "../../compile/codegen"
+import {hasPropFunc} from "../code"
 
 type FormatValidate =
   | FormatValidator<string>
@@ -44,7 +45,11 @@ const def: CodeKeywordDefinition = {
         ref: self.formats,
         code: opts.code.formats,
       })
-      const fDef = gen.const("fDef", _`${fmts}[${schemaCode}]`)
+      const hasProp = hasPropFunc(gen)
+      const fDef = gen.const(
+        "fDef",
+        _`${hasProp}.call(${fmts}, ${schemaCode}) ? ${fmts}[${schemaCode}] : undefined`
+      )
       const fType = gen.let("fType")
       const format = gen.let("format")
       // TODO simplify
