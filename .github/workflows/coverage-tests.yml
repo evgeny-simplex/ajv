@@ -5,24 +5,6 @@ on:
     branches: [ep/coverage-tests-ci]
 
 jobs:
-  test:
-    if: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [18.x, 20.x, 22.x, 24.x]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node-version }}
-      - run: npm install
-      - run: git submodule update --init
-      - run: npm run build
-      - run: npm run test-ci
-
   coverage:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -30,35 +12,43 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: master-dist
-            repository: ajv-validator/ajv
-            ref: 4ee290546b81eb50e96c1fe0aaf5465f838114b1
-            tsnode: "{}"
-          - name: master-lib
-            repository: ajv-validator/ajv
-            ref: 4ee290546b81eb50e96c1fe0aaf5465f838114b1
+          - name: suite-5441877-lib
+            repository: evgeny-simplex/ajv
+            ref: a94cd0ca8edf45c5e36bb4efd3b70ac5e609abba
             tsnode: '{"allowJs":false}'
     steps:
+      - uses: actions/checkout@v4
+        with:
+          path: tools
       - uses: actions/checkout@v4
         with:
           repository: ${{ matrix.repository }}
           ref: ${{ matrix.ref }}
           submodules: true
+          path: ajv
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
       - run: npm install
+        working-directory: ajv
       - run: npm run build
+        working-directory: ajv
       - run: npm run json-tests
+        working-directory: ajv
       - run: npm link
+        working-directory: ajv
       - run: npm link --legacy-peer-deps ajv
+        working-directory: ajv
       - run: >-
-          npx nyc --reporter=text-summary --reporter=json-summary --reporter=json
+          npx nyc --reporter=text-summary --reporter=json
           npm run test-spec
+        working-directory: ajv
         env:
           AJV_FULL_TEST: "true"
           TS_NODE_COMPILER_OPTIONS: ${{ matrix.tsnode }}
+      - run: node ../tools/scripts/ci/uncovered.js coverage/coverage-final.json
+        working-directory: ajv
       - uses: actions/upload-artifact@v4
         with:
           name: coverage-${{ matrix.name }}
-          path: coverage
+          path: ajv/coverage
