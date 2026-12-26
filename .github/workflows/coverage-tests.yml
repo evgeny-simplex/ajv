@@ -12,9 +12,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: suite-5441877-lib
+          - name: combined-lib
             repository: evgeny-simplex/ajv
-            ref: a94cd0ca8edf45c5e36bb4efd3b70ac5e609abba
+            ref: d8011cffdff0da3d44149a1e78cb07cb82a81c23
             tsnode: '{"allowJs":false}'
     steps:
       - uses: actions/checkout@v4
