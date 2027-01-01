@@ -43,6 +43,13 @@ jobs:
           ln -s "$PWD/node_modules" ../base/node_modules
           (cd ../base && npm run build > /dev/null)
           BASE_COMMIT="$MASTER" node ../coverage.js
+      - name: uncovered lines and branches of all files, master and head
+        if: matrix.node-version == '22.x'
+        run: |
+          git show ${{ github.sha }}:scripts/evaluated/coverage-total.js > ../coverage-total.js
+          git -C ../base submodule update --init
+          (cd ../base && npm run json-tests > /dev/null && AJV_FULL_TEST=true npm run test-cov > /dev/null)
+          node ../coverage-total.js ../base/coverage/lcov.info coverage/lcov.info
 
   probe:
     runs-on: ubuntu-latest
@@ -105,61 +112,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: a, validation 1
+          - name: a, validation 3
             base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
             head: origin/ep/evaluated-in-branches
             kind: standalone
-            workloads: staticPatterns anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs
-          - name: a, validation 2
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-in-branches
-            kind: standalone
-            workloads: refBeforeAnyOf dependentSchemasStatic ifThenAfterAllOf ifThenItems metaValidate
-          - name: a, validation without unevaluated keywords
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-in-branches
-            kind: standalone
-            workloads: anyOfRefsPlain ifThenItemsPlain oneOfItemsPlain anyOfItemsPlain dependentSchemasItemsPlain discriminatorItemsPlain anyOfRootPlain ifThenRootPlain
-          - name: a, compilation
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-in-branches
-            kind: compile
-            workloads: anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs ifThenItems oneOfItemsPlain meta
-          - name: v1, validation 1
+            workloads: refBeforeAnyOf dependentSchemasStatic
+          - name: v1, validation 3
             base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
             head: origin/ep/evaluated-unread
             kind: standalone
-            workloads: staticPatterns anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs
-          - name: v1, validation 2
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-unread
-            kind: standalone
-            workloads: refBeforeAnyOf dependentSchemasStatic ifThenAfterAllOf ifThenItems metaValidate
-          - name: v1, validation without unevaluated keywords
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-unread
-            kind: standalone
-            workloads: anyOfRefsPlain ifThenItemsPlain oneOfItemsPlain anyOfItemsPlain dependentSchemasItemsPlain discriminatorItemsPlain anyOfRootPlain ifThenRootPlain
-          - name: v1, compilation
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-unread
-            kind: compile
-            workloads: anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs ifThenItems oneOfItemsPlain meta
-          - name: b against a, validation
-            base: origin/ep/evaluated-in-branches
-            head: origin/ep/referenced-evaluated-properties
-            kind: standalone
-            workloads: refRecursive refDynamic refDynamicProps refRecursiveProps refRecursivePatterns refRecursiveExposed refPatterns
-          - name: b against master, validation
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/referenced-evaluated-properties
-            kind: standalone
-            workloads: refRecursive refDynamic refDynamicProps refRecursiveProps refRecursivePatterns refRecursiveExposed refPatterns
-          - name: b against a, compilation
-            base: origin/ep/evaluated-in-branches
-            head: origin/ep/referenced-evaluated-properties
-            kind: compile
-            workloads: refRecursive refDynamic refRecursivePatterns refRecursiveExposed anyOfRefs meta
+            workloads: refBeforeAnyOf dependentSchemasStatic
     steps:
       - uses: actions/checkout@v4
         with:

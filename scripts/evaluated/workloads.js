@@ -161,8 +161,8 @@ exports.ajv = {
       $defs: {parent: {properties: {p: {type: "string"}}}},
     },
     cases: [
-      [{p: "x", b: 1}, true],
-      [{p: "x", b: 1, z: 1}, false],
+      [{p: "x", a: "s"}, true],
+      [{p: "x", a: "s", z: 1}, false],
     ],
   },
   dependentSchemasStatic: {
@@ -173,8 +173,8 @@ exports.ajv = {
       unevaluatedProperties: false,
     },
     cases: [
-      [{p: 1, pp: 1}, true],
-      [{p: 1, z: 1}, false],
+      [{a: 1, aa: 1, p: 1, pp: 1}, true],
+      [{a: 1, p: 1, z: 1}, false],
     ],
   },
   ifThenAfterAllOf: {
