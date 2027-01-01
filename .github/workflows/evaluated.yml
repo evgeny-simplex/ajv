@@ -1,0 +1,181 @@
+name: evaluated
+
+on:
+  push:
+    branches: [ep/evaluated-ci]
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: run the benchmarks
+        type: boolean
+        default: true
+
+env:
+  MASTER: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        head: [ep/evaluated-in-branches, ep/evaluated-unread, ep/referenced-evaluated-properties]
+        node-version: [18.x, 20.x, 22.x, 24.x]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.head }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: git log -1 --format="%H %s"
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: |
+          git show ${{ github.sha }}:scripts/evaluated/coverage.js > ../coverage.js
+          git worktree add --detach ../base "$MASTER"
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          BASE_COMMIT="$MASTER" node ../coverage.js
+
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build master and the heads
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: master=${{ env.MASTER }} a=origin/ep/evaluated-in-branches v1=origin/ep/evaluated-unread b=origin/ep/referenced-evaluated-properties
+      - name: probes of 23 Dec
+        run: |
+          for build in master a v1 b; do
+            echo "### $build"
+            node scripts/evaluated/probes.js ../builds/$build
+          done
+      - name: new tests on master
+        run: |
+          cd ../builds/master
+          git checkout origin/ep/referenced-evaluated-properties -- spec/issues/1909_evaluated_in_branches.spec.ts spec/issues/referenced_evaluated_properties.spec.ts
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/issues/1909_evaluated_in_branches.spec.ts spec/issues/referenced_evaluated_properties.spec.ts -R json > ../tests.json || true
+          node "$GITHUB_WORKSPACE/scripts/evaluated/master-report.js" ../tests.json master
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build master and the heads
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: master=${{ env.MASTER }} a=origin/ep/evaluated-in-branches v1=origin/ep/evaluated-unread b=origin/ep/referenced-evaluated-properties
+      - name: generated code of the test suite schemas and the workloads against master
+        run: node scripts/evaluated/identity.js master a v1 b
+      - name: generated code of the workloads, master to a
+        run: node scripts/evaluated/shapes.js master a
+      - name: generated code of the workloads, a to b
+        run: node scripts/evaluated/shapes.js a b
+      - name: generated code of the workloads, a to v1
+        run: node scripts/evaluated/shapes.js a v1
+
+  bench:
+    if: ${{ github.event_name == 'push' || inputs.bench }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: a, validation 1
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-in-branches
+            kind: standalone
+            workloads: staticPatterns anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs
+          - name: a, validation 2
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-in-branches
+            kind: standalone
+            workloads: refBeforeAnyOf dependentSchemasStatic ifThenAfterAllOf ifThenItems metaValidate
+          - name: a, validation without unevaluated keywords
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-in-branches
+            kind: standalone
+            workloads: anyOfRefsPlain ifThenItemsPlain oneOfItemsPlain anyOfItemsPlain dependentSchemasItemsPlain discriminatorItemsPlain anyOfRootPlain ifThenRootPlain
+          - name: a, compilation
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-in-branches
+            kind: compile
+            workloads: anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs ifThenItems oneOfItemsPlain meta
+          - name: v1, validation 1
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-unread
+            kind: standalone
+            workloads: staticPatterns anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs
+          - name: v1, validation 2
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-unread
+            kind: standalone
+            workloads: refBeforeAnyOf dependentSchemasStatic ifThenAfterAllOf ifThenItems metaValidate
+          - name: v1, validation without unevaluated keywords
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-unread
+            kind: standalone
+            workloads: anyOfRefsPlain ifThenItemsPlain oneOfItemsPlain anyOfItemsPlain dependentSchemasItemsPlain discriminatorItemsPlain anyOfRootPlain ifThenRootPlain
+          - name: v1, compilation
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/evaluated-unread
+            kind: compile
+            workloads: anyOfStatic anyOfPatterns patternsAfterAnyOf itemsAfterAnyOf anyOfRefs ifThenItems oneOfItemsPlain meta
+          - name: b against a, validation
+            base: origin/ep/evaluated-in-branches
+            head: origin/ep/referenced-evaluated-properties
+            kind: standalone
+            workloads: refRecursive refDynamic refDynamicProps refRecursiveProps refRecursivePatterns refRecursiveExposed refPatterns
+          - name: b against master, validation
+            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+            head: origin/ep/referenced-evaluated-properties
+            kind: standalone
+            workloads: refRecursive refDynamic refDynamicProps refRecursiveProps refRecursivePatterns refRecursiveExposed refPatterns
+          - name: b against a, compilation
+            base: origin/ep/evaluated-in-branches
+            head: origin/ep/referenced-evaluated-properties
+            kind: compile
+            workloads: refRecursive refDynamic refRecursivePatterns refRecursiveExposed anyOfRefs meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build base, base2 and head
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: base=${{ matrix.base }} base2=${{ matrix.base }} head=${{ matrix.head }}
+      - name: benchmark with confidence intervals
+        run: node scripts/evaluated/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          DEADLINE_MIN: "20"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
