@@ -5,7 +5,7 @@ on:
     branches: [ep/evaluated-ci]
 
 env:
-  MASTER: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+  MASTER: bb60eaf2ef7db4d2b74798b784b93b6d29797574
   B: origin/ep/referenced-evaluated-properties
   FULL: origin/ep/full-2020-12
 
@@ -93,10 +93,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: full against b, validation
+          - name: full against master, validation
             kind: standalone
             workloads: containsPlain containsItemsPlain containsUnevaluated containsAllOfUnevaluated metaValidate
-          - name: full against b, compilation
+          - name: full against master, compilation
             kind: compile
             workloads: containsPlain containsUnevaluated meta
     steps:
@@ -110,7 +110,7 @@ jobs:
       - name: build base, base2 and head
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: base=${{ env.B }} base2=${{ env.B }} head=${{ env.FULL }}
+          BUILDS: base=${{ env.MASTER }} base2=${{ env.MASTER }} head=${{ env.FULL }}
       - name: benchmark with confidence intervals
         run: node scripts/evaluated/bench-ci.js | tee bench.md
         env:
