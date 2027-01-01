@@ -7,7 +7,7 @@ on:
 env:
   MASTER: bb60eaf2ef7db4d2b74798b784b93b6d29797574
   B: origin/ep/referenced-evaluated-properties
-  FULL: origin/ep/full-2020-12
+  FULL: origin/ep/full-items-prefix
 
 jobs:
   test:
@@ -20,7 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ep/full-2020-12
+          ref: ep/full-items-prefix
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -75,6 +75,8 @@ jobs:
         run: bash scripts/evaluated/builds.sh
         env:
           BUILDS: master=${{ env.MASTER }} b=${{ env.B }} full=${{ env.FULL }}
+      - name: generated code of two contains schemas
+        run: node scripts/evaluated/show-code.js full
       - name: probes of 23 Dec
         run: |
           for build in master full; do
@@ -93,12 +95,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: full against master, validation
+          - name: array records against master, validation
+            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            head: origin/ep/full-items-array
             kind: standalone
-            workloads: containsPlain containsItemsPlain containsUnevaluated containsAllOfUnevaluated metaValidate
-          - name: full against master, compilation
+            workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated
+          - name: array records with prefix fill against master, validation
+            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            head: origin/ep/full-items-prefix
+            kind: standalone
+            workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated
+          - name: b against master, compilation
+            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            head: origin/ep/referenced-evaluated-properties
             kind: compile
-            workloads: containsPlain containsUnevaluated meta
+            workloads: containsUnevaluated meta
+          - name: full against b, compilation
+            base: origin/ep/referenced-evaluated-properties
+            head: origin/ep/full-2020-12
+            kind: compile
+            workloads: containsUnevaluated meta
     steps:
       - uses: actions/checkout@v4
         with:
@@ -110,7 +126,7 @@ jobs:
       - name: build base, base2 and head
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: base=${{ env.MASTER }} base2=${{ env.MASTER }} head=${{ env.FULL }}
+          BUILDS: base=${{ matrix.base }} base2=${{ matrix.base }} head=${{ matrix.head }}
       - name: benchmark with confidence intervals
         run: node scripts/evaluated/bench-ci.js | tee bench.md
         env:

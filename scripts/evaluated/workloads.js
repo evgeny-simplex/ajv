@@ -382,6 +382,25 @@ exports.ajv = {
       [[1], false],
     ],
   },
+  containsOnlyUnevaluated: {
+    schema: {type: "array", contains: {type: "string"}, unevaluatedItems: {type: "number"}},
+    cases: [
+      [[1, "a", 2, "b"], true],
+      [[1, null], false],
+    ],
+  },
+  containsLongUnevaluated: {
+    schema: {
+      type: "array",
+      prefixItems: [true],
+      contains: {type: "string"},
+      unevaluatedItems: {type: "string"},
+    },
+    cases: [
+      [[1, ...Array.from({length: 20}, (_, i) => `s${i}`)], true],
+      [[1, 2], false],
+    ],
+  },
   refPatterns: {
     schema: {
       type: "object",
