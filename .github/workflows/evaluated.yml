@@ -5,8 +5,7 @@ on:
     branches: [ep/evaluated-ci]
 
 env:
-  MASTER: bb60eaf2ef7db4d2b74798b784b93b6d29797574
-  B: origin/ep/referenced-evaluated-properties
+  MASTER: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
   FULL: origin/ep/full-2020-12
 
 jobs:
@@ -71,20 +70,20 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master, b and full
+      - name: build master and full
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: master=${{ env.MASTER }} b=${{ env.B }} full=${{ env.FULL }}
+          BUILDS: master=${{ env.MASTER }} full=${{ env.FULL }}
       - name: probes of 23 Dec
         run: |
           for build in master full; do
             echo "### $build"
             node scripts/evaluated/probes.js ../builds/$build
           done
-      - name: generated code of the test suite schemas and the workloads against b
-        run: SHOWN=20 node scripts/evaluated/identity.js b full
-      - name: generated code of the workloads, b to full
-        run: node scripts/evaluated/shapes.js b full
+      - name: generated code of the test suite schemas and the workloads against master
+        run: SHOWN=20 node scripts/evaluated/identity.js master full
+      - name: generated code of the workloads, master to full
+        run: node scripts/evaluated/shapes.js master full
 
   bench:
     runs-on: ubuntu-latest
@@ -94,17 +93,17 @@ jobs:
       matrix:
         include:
           - name: full against master, validation without readers
-            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
             head: origin/ep/full-2020-12
             kind: standalone
             workloads: containsPlain containsItemsPlain metaValidate
           - name: full against master, validation with unevaluatedItems
-            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
             head: origin/ep/full-2020-12
             kind: standalone
             workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated
           - name: full against master, compilation
-            base: bb60eaf2ef7db4d2b74798b784b93b6d29797574
+            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
             head: origin/ep/full-2020-12
             kind: compile
             workloads: containsPlain containsUnevaluated meta
