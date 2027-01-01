@@ -21,8 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - head: ep/evaluated-in-branches
-            node-version: 22.x
           - head: ep/evaluated-unread
             node-version: 22.x
           - head: ep/referenced-evaluated-properties
@@ -118,7 +116,7 @@ jobs:
         run: node scripts/evaluated/shapes.js a v1
 
   bench:
-    if: ${{ github.event_name == 'push' || inputs.bench }}
+    if: ${{ inputs.bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
