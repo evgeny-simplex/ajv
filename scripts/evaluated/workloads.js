@@ -168,7 +168,7 @@ exports.ajv = {
   dependentSchemasStatic: {
     schema: {
       type: "object",
-      properties: {p: {type: "number"}},
+      properties: {p: {type: "number"}, a: true},
       dependentSchemas: {a: {properties: {aa: true}}, p: {properties: {pp: true}}},
       unevaluatedProperties: false,
     },

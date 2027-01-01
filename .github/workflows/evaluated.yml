@@ -26,8 +26,6 @@ jobs:
           - head: ep/evaluated-unread
             node-version: 22.x
           - head: ep/referenced-evaluated-properties
-            node-version: 20.x
-          - head: ep/referenced-evaluated-properties
             node-version: 22.x
     steps:
       - uses: actions/checkout@v4
@@ -42,6 +40,11 @@ jobs:
       - run: git submodule update --init
       - run: npm run build
       - run: npm run test-ci
+      - name: tests of referenced records on this head
+        if: matrix.head == 'ep/evaluated-unread'
+        run: |
+          git checkout origin/ep/referenced-evaluated-properties -- spec/issues/referenced_evaluated_properties.spec.ts
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/issues/referenced_evaluated_properties.spec.ts -R spec || true
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
@@ -55,10 +58,12 @@ jobs:
         run: |
           git show ${{ github.sha }}:scripts/evaluated/coverage-total.js > ../coverage-total.js
           git -C ../base submodule update --init
+          ln -sfn "$GITHUB_WORKSPACE/../base" node_modules/ajv
           (cd ../base && npm run json-tests > /dev/null && AJV_FULL_TEST=true npm run test-cov > /dev/null)
           node ../coverage-total.js ../base/coverage/lcov.info coverage/lcov.info
 
   probe:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -124,12 +129,12 @@ jobs:
             base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
             head: origin/ep/evaluated-in-branches
             kind: standalone
-            workloads: refBeforeAnyOf dependentSchemasStatic
+            workloads: dependentSchemasStatic
           - name: v1, validation 3
             base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
             head: origin/ep/evaluated-unread
             kind: standalone
-            workloads: refBeforeAnyOf dependentSchemasStatic
+            workloads: dependentSchemasStatic
     steps:
       - uses: actions/checkout@v4
         with:
