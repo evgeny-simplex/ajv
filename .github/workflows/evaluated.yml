@@ -3,32 +3,24 @@ name: evaluated
 on:
   push:
     branches: [ep/evaluated-ci]
-  workflow_dispatch:
-    inputs:
-      bench:
-        description: run the benchmarks
-        type: boolean
-        default: true
 
 env:
   MASTER: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
+  B: origin/ep/referenced-evaluated-properties
+  FULL: origin/ep/full-2020-12
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - head: ep/evaluated-unread
-            node-version: 22.x
-          - head: ep/referenced-evaluated-properties
-            node-version: 22.x
+        node-version: [18.x, 22.x]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ matrix.head }}
+          ref: ep/full-2020-12
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -38,11 +30,12 @@ jobs:
       - run: git submodule update --init
       - run: npm run build
       - run: npm run test-ci
-      - name: tests of referenced records on this head
-        if: matrix.head == 'ep/evaluated-unread'
+      - name: required 2020-12 cases of the test suite on this head
+        if: matrix.node-version == '22.x'
         run: |
-          git checkout origin/ep/referenced-evaluated-properties -- spec/issues/referenced_evaluated_properties.spec.ts
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/issues/referenced_evaluated_properties.spec.ts -R spec || true
+          git show ${{ github.sha }}:scripts/evaluated/suite-count.js > ../suite-count.js
+          AJV_FULL_TEST=true npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/json-schema.spec.ts -R json > ../suite.json || true
+          node ../suite-count.js ../suite.json
       - name: coverage of changed lines
         if: matrix.node-version == '22.x'
         run: |
@@ -59,38 +52,14 @@ jobs:
           ln -sfn "$GITHUB_WORKSPACE/../base" node_modules/ajv
           (cd ../base && npm run json-tests > /dev/null && AJV_FULL_TEST=true npm run test-cov > /dev/null)
           node ../coverage-total.js ../base/coverage/lcov.info coverage/lcov.info
-
-  probe:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - run: npm install
-      - name: build master and the heads
-        run: bash scripts/evaluated/builds.sh
-        env:
-          BUILDS: master=${{ env.MASTER }} a=origin/ep/evaluated-in-branches v1=origin/ep/evaluated-unread b=origin/ep/referenced-evaluated-properties
-      - name: probes of 23 Dec
+      - name: required 2020-12 cases of the test suite on master
+        if: matrix.node-version == '22.x'
         run: |
-          for build in master a v1 b; do
-            echo "### $build"
-            node scripts/evaluated/probes.js ../builds/$build
-          done
-      - name: new tests on master
-        run: |
-          cd ../builds/master
-          git checkout origin/ep/referenced-evaluated-properties -- spec/issues/1909_evaluated_in_branches.spec.ts spec/issues/referenced_evaluated_properties.spec.ts
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/issues/1909_evaluated_in_branches.spec.ts spec/issues/referenced_evaluated_properties.spec.ts -R json > ../tests.json || true
-          node "$GITHUB_WORKSPACE/scripts/evaluated/master-report.js" ../tests.json master
+          cd ../base
+          AJV_FULL_TEST=true npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/json-schema.spec.ts -R json > ../suite-master.json || true
+          node ../suite-count.js ../suite-master.json
 
   code:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -102,37 +71,34 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master and the heads
+      - name: build master, b and full
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: master=${{ env.MASTER }} a=origin/ep/evaluated-in-branches v1=origin/ep/evaluated-unread b=origin/ep/referenced-evaluated-properties
-      - name: generated code of the test suite schemas and the workloads against master
-        run: node scripts/evaluated/identity.js master a v1 b
-      - name: generated code of the workloads, master to a
-        run: node scripts/evaluated/shapes.js master a
-      - name: generated code of the workloads, a to b
-        run: node scripts/evaluated/shapes.js a b
-      - name: generated code of the workloads, a to v1
-        run: node scripts/evaluated/shapes.js a v1
+          BUILDS: master=${{ env.MASTER }} b=${{ env.B }} full=${{ env.FULL }}
+      - name: probes of 23 Dec
+        run: |
+          for build in master full; do
+            echo "### $build"
+            node scripts/evaluated/probes.js ../builds/$build
+          done
+      - name: generated code of the test suite schemas and the workloads against b
+        run: SHOWN=20 node scripts/evaluated/identity.js b full
+      - name: generated code of the workloads, b to full
+        run: node scripts/evaluated/shapes.js b full
 
   bench:
-    if: ${{ inputs.bench }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: a, validation 3
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-in-branches
+          - name: full against b, validation
             kind: standalone
-            workloads: dependentSchemasStatic
-          - name: v1, validation 3
-            base: de2a73ee0543b1db9b4931e2cd9c99fb3d43c20d
-            head: origin/ep/evaluated-unread
-            kind: standalone
-            workloads: dependentSchemasStatic
+            workloads: containsPlain containsItemsPlain containsUnevaluated containsAllOfUnevaluated metaValidate
+          - name: full against b, compilation
+            kind: compile
+            workloads: containsPlain containsUnevaluated meta
     steps:
       - uses: actions/checkout@v4
         with:
@@ -144,7 +110,7 @@ jobs:
       - name: build base, base2 and head
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: base=${{ matrix.base }} base2=${{ matrix.base }} head=${{ matrix.head }}
+          BUILDS: base=${{ env.B }} base2=${{ env.B }} head=${{ env.FULL }}
       - name: benchmark with confidence intervals
         run: node scripts/evaluated/bench-ci.js | tee bench.md
         env:

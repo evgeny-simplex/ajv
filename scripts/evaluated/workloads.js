@@ -350,6 +350,38 @@ exports.ajv = {
       [{child: {z: 1}}, false],
     ],
   },
+  containsPlain: {
+    schema: {type: "array", contains: {type: "string"}},
+    cases: [
+      [[1, "a", ...Array.from({length: 18}, (_, i) => i)], true],
+      [[1, 2], false],
+    ],
+  },
+  containsItemsPlain: {
+    schema: {type: "array", items: {type: "array", contains: {const: "x"}}},
+    cases: [
+      [Array.from({length: 20}, () => [1, "x", 2]), true],
+      [[[1]], false],
+    ],
+  },
+  containsUnevaluated: {
+    schema: {type: "array", prefixItems: [true], contains: {type: "string"}, unevaluatedItems: false},
+    cases: [
+      [[1, "a", "b", "c"], true],
+      [[1], false],
+    ],
+  },
+  containsAllOfUnevaluated: {
+    schema: {
+      type: "array",
+      allOf: [{contains: {multipleOf: 2}}, {contains: {multipleOf: 3}}],
+      unevaluatedItems: {multipleOf: 5},
+    },
+    cases: [
+      [[2, 3, 4, 5, 6], true],
+      [[1], false],
+    ],
+  },
   refPatterns: {
     schema: {
       type: "object",
