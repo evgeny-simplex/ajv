@@ -37,7 +37,11 @@ const def: CodeKeywordDefinition = {
       const j = gen.let("j")
       cxt.setParams({i, j})
       gen.assign(valid, true)
-      gen.if(_`${i} > 1`, () => (canOptimize() ? (prefixItems ? loopPrefixN : loopN) : loopN2)(i, j))
+      gen.if(_`${i} > 1`, () => {
+        if (!canOptimize()) loopN2(i, j)
+        else if (prefixItems) loopPrefixN(i, j)
+        else loopN(i, j)
+      })
     }
 
     function canOptimize(): boolean {
