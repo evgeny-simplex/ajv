@@ -48,54 +48,52 @@ const def: CodeKeywordDefinition = {
       return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array")
     }
 
-    function loopN(i: Name, j: Name): void {
+    function loopN(i: Name, j: Name, prefixLength = 0): Name {
       const item = gen.name("item")
       const wrongType = checkDataTypes(itemTypes, item, it.opts.strictNumbers, DataType.Wrong)
       // without strings, no key can be "__proto__", and {} is faster for number keys
       const indices = gen.const("indices", itemTypes.includes("string") ? emptyObj(gen) : _`{}`)
-      gen.for(_`;${i}--;`, () => {
+      gen.for(prefixLength ? _`;${i}-- > ${prefixLength};` : _`;${i}--;`, () => {
         gen.let(item, _`${data}[${i}]`)
         gen.if(wrongType, _`continue`)
-        if (itemTypes.length > 1) gen.if(_`typeof ${item} == "string"`, _`${item} += "_"`)
-        gen
-          .if(_`typeof ${indices}[${item}] == "number"`, () => {
-            gen.assign(j, _`${indices}[${item}]`)
-            cxt.error()
-            gen.assign(valid, false).break()
-          })
-          .code(_`${indices}[${item}] = ${i}`)
+        addItem(item, indices, i, j)
       })
+      return indices
     }
 
     function loopPrefixN(i: Name, j: Name): void {
+      const prefixLength: number = prefixItems.length
+      const indices = loopN(i, j, prefixLength)
       const eql = useFunc(gen, equal)
       const item = gen.name("item")
       const wrongType = checkDataTypes(itemTypes, item, it.opts.strictNumbers, DataType.Wrong)
-      const indices = gen.const("indices", emptyObj(gen))
-      const prefixLength: number = prefixItems.length
       const outer = gen.name("outer")
-      gen.label(outer).for(_`;${i}--;`, () => {
-        gen.let(item, _`${data}[${i}]`)
-        gen.if(_`${i} >= ${prefixLength}`)
-        gen.if(wrongType, _`continue`)
-        gen.elseIf(_`${item} && typeof ${item} == "object"`)
-        gen.for(_`${j} = Math.min(${data}.length, ${prefixLength}); --${j} > ${i};`, () =>
-          gen.if(_`${eql}(${item}, ${data}[${j}])`, () => {
-            cxt.error()
-            gen.assign(valid, false).break(outer)
-          })
-        )
-        gen.code(_`continue`)
-        gen.endIf()
-        gen.if(_`typeof ${item} == "string"`, _`${item} += "_"`)
-        gen
-          .if(_`typeof ${indices}[${item}] == "number"`, () => {
-            gen.assign(j, _`${indices}[${item}]`)
-            cxt.error()
-            gen.assign(valid, false).break()
-          })
-          .code(_`${indices}[${item}] = ${i}`)
-      })
+      gen.if(valid, () =>
+        gen.label(outer).for(_`${i}++; ${i}--;`, () => {
+          gen.let(item, _`${data}[${i}]`)
+          gen.if(wrongType)
+          gen.for(_`${j} = Math.min(${data}.length, ${prefixLength}); --${j} > ${i};`, () =>
+            gen.if(_`${eql}(${item}, ${data}[${j}])`, () => {
+              cxt.error()
+              gen.assign(valid, false).break(outer)
+            })
+          )
+          gen.else()
+          addItem(item, indices, i, j)
+          gen.endIf()
+        })
+      )
+    }
+
+    function addItem(item: Name, indices: Name, i: Name, j: Name): void {
+      if (itemTypes.length > 1) gen.if(_`typeof ${item} == "string"`, _`${item} += "_"`)
+      gen
+        .if(_`typeof ${indices}[${item}] == "number"`, () => {
+          gen.assign(j, _`${indices}[${item}]`)
+          cxt.error()
+          gen.assign(valid, false).break()
+        })
+        .code(_`${indices}[${item}] = ${i}`)
     }
 
     function loopN2(i: Name, j: Name): void {
