@@ -1,5 +1,8 @@
+import type AjvCore from "../../dist/core"
+import type {AnySchemaObject} from "../../dist/core"
 import Ajv2020 from "../ajv2020"
 import Ajv7 from "../ajv"
+import getAjvInstances from "../ajv_instances"
 import * as assert from "assert"
 
 describe("contains is skipped when tuple items/prefixItems sees array shorter than tuple (issue #2698)", () => {
@@ -40,4 +43,62 @@ describe("contains is skipped when tuple items/prefixItems sees array shorter th
     assert(validate.errors)
     assert.strictEqual(validate.errors[0].keyword, "type")
   })
+
+  it("should apply keywords after tuples with absent and always valid items, in all modes", () => {
+    const options = {allErrors: true, code: {es5: true}}
+    const extra = {strictTuples: false}
+    assertResults(getAjvInstances(Ajv2020, options, extra), [
+      [
+        {prefixItems: [true, {type: "number"}], contains: {const: "x"}},
+        [
+          [["x"], true],
+          [["x", 1], true],
+          [["x", "y"], false],
+          [["y"], false],
+          [[], false],
+        ],
+      ],
+      [
+        {prefixItems: [{type: "string"}, true, {type: "number"}], contains: {const: "x"}},
+        [
+          [["x", 1], true],
+          [["x", 1, 2], true],
+          [["x", 1, "a"], false],
+          [[1], false],
+        ],
+      ],
+      [
+        {prefixItems: [{type: "string"}], unevaluatedItems: false},
+        [
+          [["x"], true],
+          [["x", 1], false],
+          [[], true],
+        ],
+      ],
+    ])
+    assertResults(getAjvInstances(Ajv7, options, extra), [
+      [
+        {items: [true, {type: "number"}], contains: {const: "x"}},
+        [
+          [["x"], true],
+          [["x", "y"], false],
+          [[], false],
+        ],
+      ],
+    ])
+  })
+
+  function assertResults(
+    ajvs: AjvCore[],
+    cases: [AnySchemaObject, [unknown[], boolean][]][]
+  ): void {
+    for (const ajv of ajvs) {
+      for (const [schema, dataCases] of cases) {
+        const validate = ajv.compile(schema)
+        for (const [data, valid] of dataCases) {
+          assert.strictEqual(validate(data), valid, JSON.stringify([schema, data]))
+        }
+      }
+    }
+  }
 })
