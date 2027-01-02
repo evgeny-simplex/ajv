@@ -16,6 +16,7 @@ import {LocalRefs, getFullPath, _getFullPath, inlineRef, normalizeId, resolveUrl
 import {schemaHasRulesButRef, unescapeFragment, emptyObj, nullPrototype} from "./util"
 import {SharedPropsName} from "./util"
 import {validateFunctionCode} from "./validate"
+import type {KeywordCxt} from "./validate"
 import type {URIComponent} from "fast-uri"
 import {JSONType} from "./rules"
 import {resetResources, ResourceIndex, SchemaResource} from "./dynamic"
@@ -57,11 +58,17 @@ export interface SchemaCxt {
   props?: EvaluatedProperties | Name // properties evaluated by this schema - used by parent schema or assigned to validation function
   items?: EvaluatedItems | Name // last item evaluated by this schema - used by parent schema or assigned to validation function
   itemsRead?: boolean
+  containsItems?: ContainsItems[]
   jtdDiscriminator?: string
   jtdMetadata?: boolean
   readonly createErrors?: boolean
   readonly opts: InstanceOptions // Ajv instance option.
   readonly self: Ajv // current Ajv instance
+}
+
+export interface ContainsItems {
+  cxt: KeywordCxt
+  applies: Code | true
 }
 
 export interface SchemaObjCxt extends SchemaCxt {

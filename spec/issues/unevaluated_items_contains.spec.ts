@@ -1,7 +1,7 @@
 import type AjvCore from "../../dist/core"
 import type AjvPack from "../../dist/standalone/instance"
-import type {AnySchemaObject} from "../../dist/core"
-import mergeEvaluatedItems from "../../dist/runtime/evaluatedItems"
+import type {AnySchemaObject, CodeKeywordDefinition} from "../../dist/core"
+import {Name} from "../../dist/compile/codegen"
 import _Ajv2020 from "../ajv2020"
 import getAjvInstances from "../ajv_instances"
 import {withStandalone} from "../ajv_standalone"
@@ -9,13 +9,24 @@ import * as assert from "assert"
 
 describe("items evaluated by contains", function () {
   let ajvs: (AjvCore | AjvPack)[]
+  let keywordAjvs: (AjvCore | AjvPack)[]
 
   this.timeout(10000)
 
   before(() => {
-    ajvs = withStandalone(
-      getAjvInstances(_Ajv2020, {allErrors: true, inlineRefs: false, code: {es5: true}})
-    )
+    const options = {allErrors: true, inlineRefs: false, code: {es5: true}}
+    const merged: CodeKeywordDefinition = {
+      keyword: "merged",
+      schemaType: "object",
+      code(cxt) {
+        const valid = cxt.gen.name("valid")
+        const schCxt = cxt.subschema({keyword: "merged"}, valid)
+        cxt.mergeEvaluated(schCxt, Name)
+        cxt.ok(valid)
+      },
+    }
+    ajvs = withStandalone(getAjvInstances(_Ajv2020, options))
+    keywordAjvs = withStandalone(getAjvInstances(_Ajv2020, options, {keywords: [merged]}))
   })
 
   it("should count items matched by contains in a valid anyOf branch", () => {
@@ -60,20 +71,39 @@ describe("items evaluated by contains", function () {
     ])
   })
 
-  it("should merge records of evaluated items", () => {
-    assert.strictEqual(mergeEvaluatedItems(true, 1), true)
-    assert.strictEqual(mergeEvaluatedItems(1, true), true)
-    assert.strictEqual(mergeEvaluatedItems(2, undefined), 2)
-    assert.strictEqual(mergeEvaluatedItems(undefined, 2), 2)
-    assert.strictEqual(mergeEvaluatedItems(1, 3), 3)
-    assert.strictEqual(mergeEvaluatedItems(3, 1), 3)
-    assert.deepStrictEqual(mergeEvaluatedItems(2, [false, false, true]), [true, true, true])
-    assert.deepStrictEqual(mergeEvaluatedItems([false, true], 3), [true, true, true])
-    assert.deepStrictEqual(mergeEvaluatedItems([true], [false, false, true]), [true, false, true])
+  it("should count items matched by contains only in the branch valid for each item", () => {
+    assertResults(
+      {
+        items: {
+          anyOf: [{contains: {type: "string"}}, {prefixItems: [true]}],
+          unevaluatedItems: false,
+        },
+      },
+      [
+        [[["a"], [1]], true],
+        [[["a"], [1, 2]], false],
+        [[["a", "b"], [1]], true],
+      ]
+    )
   })
 
-  function assertResults(schema: AnySchemaObject, cases: [unknown, boolean][]): void {
-    for (const ajv of ajvs) {
+  it("should count items matched by contains in a subschema of a user-defined keyword", () => {
+    assertResults(
+      {merged: {contains: {type: "string"}}, unevaluatedItems: false},
+      [
+        [["a"], true],
+        [[1, "a"], false],
+      ],
+      keywordAjvs
+    )
+  })
+
+  function assertResults(
+    schema: AnySchemaObject,
+    cases: [unknown, boolean][],
+    instances = ajvs
+  ): void {
+    for (const ajv of instances) {
       const validate = ajv.compile(schema)
       for (const [data, valid] of cases) {
         assert.strictEqual(validate(data), valid, JSON.stringify(data))
