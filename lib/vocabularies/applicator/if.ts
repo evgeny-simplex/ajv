@@ -29,7 +29,8 @@ const def: CodeKeywordDefinition = {
     const hasThen = hasSchema(it, "then")
     const hasElse = hasSchema(it, "else")
     if (!hasThen && !hasElse) {
-      if (it.opts.unevaluated && (it.props !== true || it.items !== true)) {
+      const read = (it.propsRead && it.props !== true) || (it.itemsRead && it.items !== true)
+      if (it.opts.unevaluated && read) {
         const evaluated = cxt.declareEvaluated()
         validateIf(gen.name("_valid"))
         cxt.reset()

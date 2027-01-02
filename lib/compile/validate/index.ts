@@ -95,6 +95,8 @@ function destructureValCxtES5(gen: CodeGen, opts: InstanceOptions): void {
 
 function topSchemaObjCode(it: SchemaObjCxt): void {
   const {schema, opts, gen} = it
+  it.propsRead = schema.unevaluatedProperties !== undefined
+  it.itemsRead = schema.unevaluatedItems !== undefined
   validateFunction(it, () => {
     if (opts.$comment && schema.$comment) commentKeyword(it)
     checkNoDefault(it)
@@ -510,6 +512,8 @@ export class KeywordCxt implements KeywordErrorCxt {
       ...subschema,
       items: unreadEvaluated(this.it.items, subschema, "unevaluatedItems"),
       props: unreadEvaluated(this.it.props, subschema, "unevaluatedProperties"),
+      propsRead: reads(this.it.propsRead, subschema, "unevaluatedProperties"),
+      itemsRead: reads(this.it.itemsRead, subschema, "unevaluatedItems"),
     }
     subschemaCode(nextContext, valid)
     return nextContext
@@ -562,6 +566,15 @@ function unreadEvaluated(
   if (typeof schema == "object" && schema[keyword] !== undefined) return undefined
   if (data !== undefined || evaluated === true) return true
   return undefined
+}
+
+function reads(
+  read: boolean | undefined,
+  {schema, data}: SubschemaContext,
+  keyword: "unevaluatedProperties" | "unevaluatedItems"
+): boolean | undefined {
+  if (typeof schema == "object" && schema[keyword] !== undefined) return true
+  return data === undefined ? read : false
 }
 
 function keywordCode(
