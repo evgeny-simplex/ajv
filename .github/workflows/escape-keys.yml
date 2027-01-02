@@ -7,7 +7,8 @@ on:
 env:
   MASTER_SHA: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
   PR_SHA: a3eb6638ce26662453c6c1458e0299c0a0971095
-  FIX_SHA: b62b19a7ec78bf72141e7e62b521cd05aced355f
+  PREV_SHA: b62b19a7ec78bf72141e7e62b521cd05aced355f
+  FIX_SHA: d66941e8c768737f396da4c0c5634ee28cbc24b0
   EXCLUDE: OpenAPI|refs07
 
 jobs:
@@ -90,12 +91,14 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
+      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA prev=$PREV_SHA
+      - name: compiled library of the previous and the current fix
+        run: diff -r ../builds/prev/dist ../builds/fix/dist || true
       - run: node scripts/compile-speed/print-code.js master pr fix
       - run: node scripts/compile-speed/keys-probe.js master fix pr
 
   compare:
-    if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'code only') }}
+    if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'code only') && !contains(github.event.head_commit.message, 'test only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -125,7 +128,7 @@ jobs:
         run: node scripts/compile-speed/keys-probe.js master fix pr
 
   bench:
-    if: ${{ !contains(github.event.head_commit.message, 'no bench') && !contains(github.event.head_commit.message, 'compare only') && !contains(github.event.head_commit.message, 'code only') }}
+    if: ${{ !contains(github.event.head_commit.message, 'no bench') && !contains(github.event.head_commit.message, 'compare only') && !contains(github.event.head_commit.message, 'code only') && !contains(github.event.head_commit.message, 'test only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
