@@ -824,7 +824,7 @@ function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): S
     expr._items.reduce((items: CodeItem[], c: SafeExpr | string, i: number) => {
       if (c instanceof Name) c = replaceName(c)
       if (c instanceof _Code) {
-        if (c instanceof ExprConstant && needsPar(c, items, expr._items, i + 1)) {
+        if (c instanceof ExprConstant && needsPar(c, items, expr._items, i + 1, names, constants)) {
           items.push("(", ...c._items, ")")
         } else {
           items.push(...c._items)
@@ -835,42 +835,6 @@ function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): S
       return items
     }, [])
   )
-
-  function needsPar(
-    c: ExprConstant,
-    before: readonly CodeItem[],
-    after: readonly CodeItem[],
-    from: number
-  ): boolean {
-    const s = c.str
-    if (!s.trim() || SIMPLE_EXPR.test(s)) return false
-    const n = c._items[0]
-    if (c._items.length === 1 && typeof n == "number" && n >= 0) {
-      return nextNonWsChar(after, from) === "."
-    }
-    return !isDelimited(before, after, from)
-  }
-
-  function isDelimited(
-    before: readonly CodeItem[],
-    after: readonly CodeItem[],
-    from: number
-  ): boolean {
-    const prev = lastNonWsChar(before)
-    if (prev && !"([,{;".includes(prev)) return false
-    const next = nextNonWsChar(after, from)
-    return !next || ")]},;".includes(next)
-  }
-
-  function nextNonWsChar(items: readonly CodeItem[], from: number): string {
-    for (let i = from; i < items.length; i++) {
-      const c = items[i]
-      const rep = c instanceof Name && names[c.str] === 1 ? constants[c.str] : undefined
-      const s = `${rep !== undefined ? rep : c}`.trim()
-      if (s) return s[0]
-    }
-    return ""
-  }
 
   function replaceName(n: Name): SafeExpr {
     const c = constants[n.str]
@@ -887,6 +851,41 @@ function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): S
       )
     )
   }
+}
+
+function needsPar(
+  c: ExprConstant,
+  before: readonly CodeItem[],
+  after: readonly CodeItem[],
+  from: number,
+  names: UsedNames,
+  constants: Constants
+): boolean {
+  const s = c.str
+  if (!s.trim() || SIMPLE_EXPR.test(s)) return false
+  const next = nextNonWsChar(after, from, names, constants)
+  const n = c._items[0]
+  if (c._items.length === 1 && typeof n == "number" && n >= 0) return next === "."
+  return !isDelimited(lastNonWsChar(before), next)
+}
+
+function isDelimited(prev: string, next: string): boolean {
+  return (!prev || "([,{;".includes(prev)) && (!next || ")]},;".includes(next))
+}
+
+function nextNonWsChar(
+  items: readonly CodeItem[],
+  from: number,
+  names: UsedNames,
+  constants: Constants
+): string {
+  for (let i = from; i < items.length; i++) {
+    const c = items[i]
+    const rep = c instanceof Name && names[c.str] === 1 ? constants[c.str] : undefined
+    const s = `${rep !== undefined ? rep : c}`.trim()
+    if (s) return s[0]
+  }
+  return ""
 }
 
 function lastNonWsChar(items: readonly CodeItem[]): string {
