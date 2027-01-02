@@ -48,7 +48,11 @@ const def: CodeKeywordDefinition = {
 
     function loopTyped(i: Name, j: Name): void {
       const small = itemTypes.includes("string") ? SMALL_STRINGS : SMALL_PRIMITIVES
-      gen.if(_`${i} > ${small}`, () => loopN(i, j), () => loopSmall(i, j))
+      gen.if(
+        _`${i} > ${small}`,
+        () => loopN(i, j),
+        () => loopSmall(i, j)
+      )
     }
 
     function loopSmall(i: Name, j: Name): void {
