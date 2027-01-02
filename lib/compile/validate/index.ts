@@ -537,7 +537,9 @@ export class KeywordCxt implements KeywordErrorCxt {
       this.declaredItems = gen.var("items", _`undefined`)
     }
     it.containsItems = undefined
-    if (it.itemsRead && it.items !== true) this.declaredContains = gen.var("contains", 0)
+    if (it.itemsRead && it.items !== true && hasContains(this.parentSchema)) {
+      this.declaredContains = gen.var("contains", 0)
+    }
     return evaluated
   }
 
@@ -588,6 +590,14 @@ function unreadEvaluated(
   if (typeof schema == "object" && schema[keyword] !== undefined) return undefined
   if (data !== undefined || evaluated === true) return true
   return undefined
+}
+
+function hasContains(schema: unknown): boolean {
+  if (typeof schema != "object" || schema === null) return false
+  for (const key in schema) {
+    if (key === "contains" || hasContains((schema as Record<string, unknown>)[key])) return true
+  }
+  return false
 }
 
 function reads(
