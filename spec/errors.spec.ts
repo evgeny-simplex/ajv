@@ -993,6 +993,29 @@ describe("Validation errors", () => {
         }
       })
     })
+
+    it("should return the same duplicate items in short and long arrays", () => {
+      for (const [type, lengths] of [
+        ["number", [4, 20, 21]],
+        ["string", [4, 5, 6]],
+      ] as const) {
+        const validate = ajv.compile({type: "array", items: {type}, uniqueItems: true})
+        for (const n of lengths) {
+          const data = Array.from({length: n}, (_, i) => (type === "number" ? i : `s${i}`))
+          data[n - 2] = data[0]
+          data[n - 1] = data[1]
+          validate(data).should.equal(false)
+          shouldBeError(
+            validate.errors?.[0],
+            "uniqueItems",
+            "#/uniqueItems",
+            "",
+            `must NOT have duplicate items (items ## ${n - 1} and 1 are identical)`,
+            {i: 1, j: n - 1}
+          )
+        }
+      }
+    })
   })
 
   function testSchema1(schema, schemaPathPrefix = "#/properties/foo") {

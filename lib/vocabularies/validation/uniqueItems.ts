@@ -11,6 +11,9 @@ export type UniqueItemsError = ErrorObject<
   boolean | {$data: string}
 >
 
+const SMALL_PRIMITIVES = 20
+const SMALL_STRINGS = 5
+
 const error: KeywordErrorDefinition = {
   message: ({params: {i, j}}) =>
     str`must NOT have duplicate items (items ## ${j} and ${i} are identical)`,
@@ -36,11 +39,33 @@ const def: CodeKeywordDefinition = {
       const j = gen.let("j")
       cxt.setParams({i, j})
       gen.assign(valid, true)
-      gen.if(_`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j))
+      gen.if(_`${i} > 1`, () => (canOptimize() ? loopTyped : loopN2)(i, j))
     }
 
     function canOptimize(): boolean {
       return itemTypes.length > 0 && !itemTypes.some((t) => t === "object" || t === "array")
+    }
+
+    function loopTyped(i: Name, j: Name): void {
+      const small = itemTypes.includes("string") ? SMALL_STRINGS : SMALL_PRIMITIVES
+      gen.if(_`${i} > ${small}`, () => loopN(i, j), () => loopSmall(i, j))
+    }
+
+    function loopSmall(i: Name, j: Name): void {
+      const eql = useFunc(gen, equal)
+      const item = gen.name("item")
+      const wrongType = checkDataTypes(itemTypes, item, it.opts.strictNumbers, DataType.Wrong)
+      const outer = gen.name("outer")
+      gen.label(outer).for(_`;${i}--;`, () => {
+        gen.let(item, _`${data}[${i}]`)
+        gen.if(wrongType, _`continue`)
+        gen.for(_`${j} = ${i} + 1; ${j} < ${data}.length; ${j}++`, () =>
+          gen.if(_`${eql}(${item}, ${data}[${j}])`, () => {
+            cxt.error()
+            gen.assign(valid, false).break(outer)
+          })
+        )
+      })
     }
 
     function loopN(i: Name, j: Name): void {
