@@ -1,29 +1,55 @@
-name: escape keys
+name: pr 2823 checks
 
 on:
   push:
-    branches: [ep/escape-keys-ci]
+    branches: [ep/pr2823-checks-ci]
 
 env:
-  MASTER_SHA: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
-  PR_SHA: a3eb6638ce26662453c6c1458e0299c0a0971095
-  PREV_SHA: b62b19a7ec78bf72141e7e62b521cd05aced355f
-  FIX_SHA: d66941e8c768737f396da4c0c5634ee28cbc24b0
-  EXCLUDE: OpenAPI|refs07
+  MASTER_SHA: 36dd6e8fe63b7bd18ef7d1e72df86fa1015d93e2
+  TESTS_SHA: 212774ab344f7b80e92d994ff62c5c56dc290d9d
+  PR_SHA: 555e427881ccc1434fe82304a4c3141374412e7d
+  VARIANT_SHA: 331e6e67b0ad97aa562942d12fe2723ef1662632
 
 jobs:
+  tests-on-master-lib:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TESTS_SHA }}
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: npm run build
+      - run: git diff --stat $MASTER_SHA HEAD
+      - name: the tests of #2823 with master's lib
+        run: |
+          set +e
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/codegen.spec.ts spec/keyword.spec.ts -R spec 2>&1 | grep -E "passing|failing|pending|constant|Name in cxt.pass|^\s+[0-9]+\) |AssertionError|expected|actual" | head -60
+          echo "exit code ${PIPESTATUS[0]}"
+
   test:
-    if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'compare only') && !contains(github.event.head_commit.message, 'code only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        node: [22.x, 24.x, 26.x]
+        include:
+          - {build: pr, node: 22.x}
+          - {build: pr, node: 24.x}
+          - {build: pr, node: 26.x}
+          - {build: variant, node: 22.x}
     steps:
+      - name: commit
+        run: |
+          if [ "${{ matrix.build }}" = pr ]; then echo "SHA=$PR_SHA" >> $GITHUB_ENV; else echo "SHA=$VARIANT_SHA" >> $GITHUB_ENV; fi
       - uses: actions/checkout@v4
         with:
-          ref: ${{ env.FIX_SHA }}
+          ref: ${{ env.SHA }}
           fetch-depth: 0
           submodules: true
       - uses: actions/setup-node@v4
@@ -42,65 +68,27 @@ jobs:
           git diff -U0 $MASTER_SHA HEAD -- lib > $RUNNER_TEMP/changed.diff
           git show $GITHUB_SHA:scripts/compile-speed/changed-coverage.js > $RUNNER_TEMP/changed-coverage.js
           node $RUNNER_TEMP/changed-coverage.js $RUNNER_TEMP/changed.diff coverage/lcov.info
-      - name: uncovered branch arms of the fix
-        if: ${{ matrix.node == '22.x' }}
-        run: |
-          git show $GITHUB_SHA:scripts/compile-speed/uncovered.js > $RUNNER_TEMP/uncovered.js
-          node $RUNNER_TEMP/uncovered.js coverage/lcov.info | tee $RUNNER_TEMP/fix-uncovered.txt
-      - name: uncovered branch arms of master
-        if: ${{ matrix.node == '22.x' }}
-        env:
-          AJV_FULL_TEST: "true"
-          TS_NODE_COMPILER_OPTIONS: '{"allowJs":false}'
-        run: |
-          git checkout $MASTER_SHA -- lib spec
-          rm -f lib/runtime/escapeKey.ts
-          npm run build > /dev/null
-          npx nyc --reporter=text-summary --reporter=lcov npm run test-spec
-          node $RUNNER_TEMP/uncovered.js coverage/lcov.info | tee $RUNNER_TEMP/master-uncovered.txt
-          echo "difference, master < and fix >:"
-          diff <(sed 's/ | arm .*//' $RUNNER_TEMP/master-uncovered.txt | sort) <(sed 's/ | arm .*//' $RUNNER_TEMP/fix-uncovered.txt | sort) || true
-      - name: the changed spec files with the library of the cherry-picked commit
-        if: ${{ matrix.node == '22.x' }}
-        run: |
-          git checkout $FIX_SHA -- spec
-          git checkout $PR_SHA -- lib
-          npm run build > /dev/null
-          set +e
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts spec/codegen_exports.spec.ts -R dot
-          echo "exit code $?"
-      - name: the changed spec files with the library of master
-        if: ${{ matrix.node == '22.x' }}
-        run: |
-          git checkout $MASTER_SHA -- lib
-          rm -f lib/runtime/escapeKey.ts
-          npm run build > /dev/null
-          set +e
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts spec/codegen_exports.spec.ts -R dot
-          echo "exit code $?"
 
-  code:
+  repro:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
       - run: npm install
-      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA prev=$PREV_SHA
-      - name: compiled library of the previous and the current fix
-        run: diff -r ../builds/prev/dist ../builds/fix/dist || true
-      - run: node scripts/compile-speed/print-code.js master pr fix
-      - run: node scripts/compile-speed/keys-probe.js master fix pr
+      - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
+      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA variant=$VARIANT_SHA
+      - run: node scripts/compile-speed/precedence-repro.js ../builds/master
+      - run: node scripts/compile-speed/precedence-repro.js ../builds/pr
+      - run: node scripts/compile-speed/precedence-repro.js ../builds/variant
 
   compare:
-    if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'code only') && !contains(github.event.head_commit.message, 'test only') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -114,47 +102,52 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
-      - name: generated code of the fix compared with the cherry-picked commit
+      - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
+      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA variant=$VARIANT_SHA
+      - name: generated code of #2823 compared with master
+        continue-on-error: true
         run: |
           set -o pipefail
-          node scripts/compile-speed/identity.js | grep -v '^  example' | tee compare.md
+          node scripts/compile-speed/identity.js | grep -v '^  example'
         env:
           SHARD: ${{ matrix.shard }}/3
-          BASE: pr
-          HEAD: fix
-      - name: instancePath of special names compared with master
-        if: ${{ always() && matrix.shard == 0 }}
-        run: node scripts/compile-speed/keys-probe.js master fix pr
+          BASE: master
+          HEAD: pr
+      - name: generated code of the variant compared with master
+        if: ${{ always() }}
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          node scripts/compile-speed/identity.js | grep -v '^  example'
+        env:
+          SHARD: ${{ matrix.shard }}/3
+          BASE: master
+          HEAD: variant
 
-  bench:
-    if: ${{ !contains(github.event.head_commit.message, 'no bench') && !contains(github.event.head_commit.message, 'compare only') && !contains(github.event.head_commit.message, 'code only') && !contains(github.event.head_commit.message, 'test only') }}
+  compile-speed:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: ["0/2", "1/2"]
+        head: [pr, variant]
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          submodules: true
       - uses: actions/setup-node@v4
         with:
           node-version: 22.x
       - run: npm install
+      - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
       - name: builds
         run: |
-          bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
-          for build in base base2 pr fix; do node scripts/compile-speed/validate-gen.js ../builds/$build 2815; done
-      - name: benchmark
-        run: node scripts/compile-speed/multi-bench.js | tee bench.md
+          if [ "${{ matrix.head }}" = pr ]; then head=$PR_SHA; else head=$VARIANT_SHA; fi
+          bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA head=$head
+      - name: compile time against master
+        run: node scripts/compile-speed/bench.js | tee bench.md
         env:
-          MODE: validate
-          PR: "2815"
-          CONFIGS: base base2 pr fix
-          PART: ${{ matrix.part }}
+          TASKS: meta07:warm meta07:cold openapi:warm openapi:cold props500:warm props500:cold
           ROUNDS: "12"
-          DEADLINE_MIN: "17"
+          DEADLINE_MIN: "22"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"

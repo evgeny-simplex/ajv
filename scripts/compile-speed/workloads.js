@@ -291,6 +291,16 @@ module.exports = {
         return v
       },
     },
+    props500: {
+      cls: "ajv",
+      opts: {...base},
+      meta: META07,
+      run: (ajv) =>
+        ajv.compile({
+          type: "object",
+          properties: Object.fromEntries(Array.from({length: 500}, (_, i) => [`p${i}`, {type: "string"}])),
+        }),
+    },
   },
   validation: {
     openapi: {
