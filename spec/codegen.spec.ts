@@ -9,6 +9,7 @@ import {
   strConcat,
   nil,
   not,
+  and,
   Code,
   Name,
 } from "../dist/compile/codegen"
@@ -532,6 +533,24 @@ describe("code generation", () => {
         assertEqual(gen, "const x0 = data.prop;if(x0 === 0){log();}")
         gen.optimize()
         assertEqual(gen, "if(data.prop === 0){log();}")
+      })
+
+      it('should keep the precedence of replaced "constant" expressions', () => {
+        const data = new Name("data")
+        const ok = gen.const("ok", _`${data} % 3 !== 0`, true)
+        const out = gen.const("out", _`${data} < 0 || ${data} > 10`, true)
+        const n = gen.const("n", -1, true)
+        const m = gen.const("m", 5, true)
+        gen.if(not(ok), _`log(1)`)
+        gen.if(and(out, _`${data} !== 100`), _`log(2)`)
+        gen.if(_`${data} === -${n} || ${data} === ${m}.valueOf()`, _`log(3)`)
+        gen.optimize()
+        assertEqual(
+          gen,
+          "if(!(data % 3 !== 0)){log(1);}" +
+            "if((data < 0 || data > 10) && (data !== 100)){log(2);}" +
+            "if(data === -(-1) || data === (5).valueOf()){log(3);}"
+        )
       })
     })
   })

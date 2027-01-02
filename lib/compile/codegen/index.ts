@@ -516,26 +516,28 @@ export class CodeGen {
     varKind: Name,
     nameOrPrefix: Name | string,
     rhs?: SafeExpr,
-    constant?: boolean
+    constant?: boolean | "atomic"
   ): Name {
     const name = this._scope.toName(nameOrPrefix)
-    if (rhs !== undefined && constant) this._constants[name.str] = rhs
+    if (rhs !== undefined && constant) {
+      this._constants[name.str] = constant === "atomic" ? rhs : parConstant(rhs)
+    }
     this._leafNode(new Def(varKind, name, rhs))
     return name
   }
 
   // `const` declaration (`var` in es5 mode)
-  const(nameOrPrefix: Name | string, rhs: SafeExpr, _constant?: boolean): Name {
+  const(nameOrPrefix: Name | string, rhs: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.const, nameOrPrefix, rhs, _constant)
   }
 
   // `let` declaration with optional assignment (`var` in es5 mode)
-  let(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean): Name {
+  let(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.let, nameOrPrefix, rhs, _constant)
   }
 
   // `var` declaration with optional assignment
-  var(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean): Name {
+  var(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.var, nameOrPrefix, rhs, _constant)
   }
 
@@ -832,6 +834,14 @@ function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): S
       )
     )
   }
+}
+
+const MEMBER_CHAIN =
+  /^[a-z$_][a-z$_0-9]*(?:\.[a-z$_][a-z$_0-9]*|\[(?:[a-z$_][a-z$_0-9]*|\d+|"(?:[^"\\]|\\.)*")\])*$/i
+
+function parConstant(c: SafeExpr): SafeExpr {
+  if (typeof c == "number") return _`(${c})`
+  return c instanceof _Code && !MEMBER_CHAIN.test(c.str) ? _`(${c})` : c
 }
 
 function subtractNames(names: UsedNames, from: UsedNames): void {
