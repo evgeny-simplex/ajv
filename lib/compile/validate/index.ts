@@ -5,7 +5,7 @@ import type {
   KeywordErrorCxt,
   KeywordCxtParams,
 } from "../../types"
-import type {SchemaCxt, SchemaObjCxt} from ".."
+import type {SchemaCxt, SchemaObjCxt, ContainsItems} from ".."
 import type {InstanceOptions} from "../../core"
 import {boolOrEmptySchema, topBoolOrEmptySchema} from "./boolSchema"
 import {coerceAndCheckDataType, getSchemaTypes} from "./dataType"
@@ -16,7 +16,7 @@ import {requiresOwnProperty, isOwnProperty} from "../../vocabularies/code"
 import {funcKeywordCode, macroKeywordCode, validateKeywordUsage, validSchemaType} from "./keyword"
 import {getSubschema, extendSubschemaData, SubschemaArgs, extendSubschemaMode} from "./subschema"
 import type {SubschemaContext} from "./subschema"
-import {_, nil, str, or, not, getProperty, Block, Code, Name, CodeGen} from "../codegen"
+import {_, nil, str, and, or, not, getProperty, Block, Code, Name, CodeGen} from "../codegen"
 import {_Code, safeStringify} from "../codegen/code"
 import N from "../names"
 import {resolveUrl} from "../resolve"
@@ -357,6 +357,8 @@ export class KeywordCxt implements KeywordErrorCxt {
   readonly def: AddedKeywordDefinition
   private declaredProps?: Name
   private declaredItems?: Name
+  private declaredContains?: Name
+  private containsBranches = 0
 
   constructor(it: SchemaObjCxt, def: AddedKeywordDefinition, keyword: string) {
     validateKeywordUsage(it, def, keyword)
@@ -512,6 +514,7 @@ export class KeywordCxt implements KeywordErrorCxt {
       items: unreadEvaluated(this.it.items, subschema, "unevaluatedItems"),
       props: unreadEvaluated(this.it.props, subschema, "unevaluatedProperties"),
       itemsRead: readsItems(this.it, subschema),
+      containsItems: undefined,
     }
     subschemaCode(nextContext, valid)
     return nextContext
@@ -531,6 +534,8 @@ export class KeywordCxt implements KeywordErrorCxt {
       it.items = undefined
       this.declaredItems = gen.var("items", _`undefined`)
     }
+    it.containsItems = undefined
+    if (it.itemsRead && it.items !== true) this.declaredContains = gen.var("contains", 0)
     return evaluated
   }
 
@@ -545,6 +550,23 @@ export class KeywordCxt implements KeywordErrorCxt {
       const items = toName && (this.declaredItems ?? toName)
       it.items = mergeEvaluated.items(gen, schemaCxt.items, it.items, items)
     }
+    if (it.items !== true && schemaCxt.containsItems) {
+      let contains = schemaCxt.containsItems
+      if (toName) contains = this.branchContains(contains)
+      it.containsItems = [...(it.containsItems || []), ...contains]
+    }
+  }
+
+  private branchContains(contains: ContainsItems[]): ContainsItems[] {
+    const flags = this.declaredContains
+    if (!flags || this.containsBranches > 30) return contains
+    const flag = 1 << this.containsBranches++
+    this.gen.code(_`${flags} |= ${flag}`)
+    const branch = _`${flags} & ${flag}`
+    return contains.map(({cxt, applies}) => ({
+      cxt,
+      applies: applies === true ? branch : and(applies, branch),
+    }))
   }
 
   mergeValidEvaluated(schemaCxt: SchemaCxt, valid: Name): boolean | void {

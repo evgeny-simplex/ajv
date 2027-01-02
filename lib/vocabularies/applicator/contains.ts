@@ -5,9 +5,8 @@ import type {
   AnySchema,
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
-import {_, str, Name, Code} from "../../compile/codegen"
+import {_, str, Name} from "../../compile/codegen"
 import {alwaysValidSchema, checkStrictMode, Type} from "../../compile/util"
-import {mergeEvaluated, ItemIndicesName} from "../../compile/util"
 
 export type ContainsError = ErrorObject<
   "contains",
@@ -44,14 +43,10 @@ const def: CodeKeywordDefinition = {
     }
     const len = gen.const("len", _`${data}.length`)
     cxt.setParams({min, max})
-    const priorItems = it.items
-    const recordItems = it.opts.unevaluated && it.itemsRead && priorItems !== true
+    const recordItems = it.opts.unevaluated && it.itemsRead && it.items !== true
     if (max === undefined && min === 0) {
       checkStrictMode(it, `"minContains" == 0 without "maxContains": "contains" keyword ignored`)
-      if (recordItems) {
-        evaluateItems(priorItems)
-        cxt.reset()
-      }
+      if (recordItems) recordMatchingItems()
       return
     }
     if (max !== undefined && min > max) {
@@ -60,17 +55,15 @@ const def: CodeKeywordDefinition = {
       return
     }
     if (alwaysValidSchema(it, schema)) {
-      cxt.pass(inLimits(len))
+      let cond = _`${len} >= ${min}`
+      if (max !== undefined) cond = _`${cond} && ${len} <= ${max}`
+      cxt.pass(cond)
       it.items = true
       return
     }
-    if (recordItems) {
-      const count = evaluateItems(priorItems)
-      cxt.result(inLimits(count), () => cxt.reset())
-      return
-    }
 
-    it.items = true
+    if (recordItems) recordMatchingItems()
+    else it.items = true
     const valid = gen.name("valid")
     if (max === undefined && min === 1) {
       validateItems(valid, () => gen.if(valid, () => gen.break()))
@@ -89,20 +82,11 @@ const def: CodeKeywordDefinition = {
       validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)))
     }
 
-    function evaluateItems(prior: Name | number | undefined): Name {
-      const items = new ItemIndicesName(gen.name("items").str)
-      gen.var(items, _`[]`)
-      const count = gen.let("count", 0)
-      const schValid = gen.name("_valid")
-      validateItems(schValid, (i) => {
-        gen.assign(_`${items}[${i}]`, schValid)
-        gen.if(schValid, () => gen.code(_`${count}++`))
-      })
-      it.items = mergeEvaluated.items(gen, items, prior)
-      return count
+    function recordMatchingItems(): void {
+      it.containsItems = [...(it.containsItems || []), {cxt, applies: true}]
     }
 
-    function validateItems(_valid: Name, block: (i: Name) => void): void {
+    function validateItems(_valid: Name, block: () => void): void {
       gen.forRange("i", 0, len, (i) => {
         cxt.subschema(
           {
@@ -113,13 +97,8 @@ const def: CodeKeywordDefinition = {
           },
           _valid
         )
-        block(i)
+        block()
       })
-    }
-
-    function inLimits(n: Name): Code {
-      const cond = _`${n} >= ${min}`
-      return max === undefined ? cond : _`${cond} && ${n} <= ${max}`
     }
 
     function checkLimits(count: Name): void {

@@ -5,8 +5,11 @@ import type {
   AnySchema,
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
-import {_, str, not, Name, Code} from "../../compile/codegen"
-import {alwaysValidSchema, ItemIndicesName, Type} from "../../compile/util"
+import type {ContainsItems} from "../../compile"
+import {_, str, not, Name} from "../../compile/codegen"
+import {alwaysValidSchema, Type} from "../../compile/util"
+import {resetErrorsCount} from "../../compile/errors"
+import N from "../../compile/names"
 
 export type UnevaluatedItemsError = ErrorObject<"unevaluatedItems", {limit: number}, AnySchema>
 
@@ -24,17 +27,16 @@ const def: CodeKeywordDefinition = {
     const {gen, schema, data, it} = cxt
     if (it.items === true) return
     const len = gen.const("len", _`${data}.length`)
-    if (it.items instanceof ItemIndicesName) {
-      if (schema === false) failUnevaluated(it.items)
-      else if (!alwaysValidSchema(it, schema)) validateUnevaluated(it.items)
-      it.items = true
-      return
-    }
     let items: Name | number = it.items || 0
     if (items instanceof Name) {
       items = gen.const("items", _`${items} === true ? ${len} : ${items} || 0`)
     }
-    if (schema === false) {
+    const contains = it.containsItems
+    if (contains) {
+      const matchers = contains.map((c) => (c.applies === true ? match(c) : matchIf(c)))
+      if (schema === false) failUnmatched(items, matchers)
+      else if (!alwaysValidSchema(it, schema)) validateUnmatched(items, matchers)
+    } else if (schema === false) {
       cxt.setParams({len: items})
       cxt.fail(_`${len} > ${items}`)
     } else if (typeof schema == "object" && !alwaysValidSchema(it, schema)) {
@@ -43,6 +45,7 @@ const def: CodeKeywordDefinition = {
       cxt.ok(valid)
     }
     it.items = true
+    it.containsItems = undefined
 
     function validateItems(valid: Name, from: Name | number): void {
       gen.forRange("i", from, len, (i) => {
@@ -51,27 +54,66 @@ const def: CodeKeywordDefinition = {
       })
     }
 
-    function failUnevaluated(indices: Name): void {
+    function failUnmatched(from: Name | number, matchers: ((i: Name) => void)[]): void {
       const unevaluated = gen.let("unevaluated")
-      forUnevaluated(indices, (i) => gen.assign(unevaluated, i).break())
+      forUnmatched(from, matchers, (i) => gen.assign(unevaluated, i).break())
       cxt.setParams({len: unevaluated})
       cxt.fail(_`${unevaluated} !== undefined`)
     }
 
-    function validateUnevaluated(indices: Name): void {
+    function validateUnmatched(from: Name | number, matchers: ((i: Name) => void)[]): void {
       const valid = gen.var("valid", true)
-      forUnevaluated(indices, (i) => {
+      forUnmatched(from, matchers, (i) => {
         cxt.subschema({keyword: "unevaluatedItems", dataProp: i, dataPropType: Type.Num}, valid)
         if (!it.allErrors) gen.if(not(valid), () => gen.break())
       })
       cxt.ok(valid)
     }
 
-    function forUnevaluated(indices: Name, body: (i: Name) => void): void {
-      const isEvaluated = (i: Name): Code =>
-        _`typeof ${indices} == "number" ? ${i} < ${indices} : ${indices} && ${indices}[${i}]`
-      gen.if(_`${indices} !== true`, () =>
-        gen.forRange("i", 0, len, (i) => gen.if(not(isEvaluated(i)), () => body(i)))
+    function forUnmatched(
+      from: Name | number,
+      matchers: ((i: Name) => void)[],
+      body: (i: Name) => void
+    ): void {
+      gen.forRange("i", from, len, (i) =>
+        gen.block(() => {
+          for (const m of matchers) m(i)
+          body(i)
+        })
+      )
+    }
+
+    function match(c: ContainsItems): (i: Name) => void {
+      return (i) => {
+        const matched = gen.name("matched")
+        const errs = gen.const("_errs", N.errors)
+        validateContains(c, i, matched)
+        gen.if(not(matched))
+        resetErrorsCount(gen, errs)
+      }
+    }
+
+    function matchIf(c: ContainsItems): (i: Name) => void {
+      return (i) => {
+        const matched = gen.var("matched", false)
+        const errs = gen.const("_errs", N.errors)
+        gen.if(c.applies, () => validateContains(c, i, matched))
+        gen.if(not(matched))
+        resetErrorsCount(gen, errs)
+      }
+    }
+
+    function validateContains({cxt: containsCxt}: ContainsItems, i: Name, matched: Name): void {
+      containsCxt.subschema(
+        {
+          keyword: "contains",
+          dataProp: i,
+          dataPropType: Type.Num,
+          compositeRule: true,
+          createErrors: false,
+          allErrors: false,
+        },
+        matched
       )
     }
   },
