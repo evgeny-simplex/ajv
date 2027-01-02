@@ -1,16 +1,15 @@
-name: round 4
+name: round 5
 
 on:
   push:
-    branches: [ep/round4-ci]
+    branches: [ep/round5-ci]
 
 env:
   MASTER_SHA: 6d9dbb5741749ab8dc5ded7207e3db7d0beb9df7
-  PR2823_SHA: 02f5db0c88bd06bf6eae72eb7353e12d87105894
   PR_SHA: 05fdc8f7c620b1b265e229522ae8764d2e8812df
-  HYBRID_SHA: 127e220281a44d334c92f5821f373f01a0bd3479
-  UNIQUE_SHA: 292b25529be19605166be4fbf0f7bd7dee75396d
-  UNIQUE_ALL_SHA: 42c36579af13b76959198de1a58510221d5450f5
+  HYBRID1_SHA: 127e220281a44d334c92f5821f373f01a0bd3479
+  HYBRID_SHA: e7a247704ec6fe106655e8e5dcf8338b2b29c00d
+  UNIQUE_SHA: 55fd9a3570a5c40479d1d1416f9e36c75083fd26
 
 jobs:
   test:
@@ -50,36 +49,6 @@ jobs:
           git show $GITHUB_SHA:scripts/compile-speed/changed-coverage.js > $RUNNER_TEMP/changed-coverage.js
           node $RUNNER_TEMP/changed-coverage.js $RUNNER_TEMP/changed.diff coverage/lcov.info
 
-  tests-on-master-lib:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {name: pr2823, files: "spec/codegen.spec.ts spec/keyword.spec.ts"}
-          - {name: hybrid, files: "spec/codegen.spec.ts spec/keyword.spec.ts"}
-          - {name: unique, files: "spec/errors.spec.ts"}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ env.MASTER_SHA }}
-          fetch-depth: 0
-          submodules: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - run: npm install
-      - run: npm run build
-      - name: the spec files of ${{ matrix.name }} with master's lib
-        run: |
-          declare -A sha=([pr2823]=$PR2823_SHA [hybrid]=$HYBRID_SHA [unique]=$UNIQUE_SHA)
-          git checkout ${sha[${{ matrix.name }}]} -- ${{ matrix.files }}
-          git diff --stat $MASTER_SHA -- spec
-          set +e
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register ${{ matrix.files }} -R spec 2>&1 | grep -E "passing|failing|pending|^\s+[0-9]+\) |AssertionError|Error:|expected|actual|\+ expected|- actual|^\s+[+-] " | head -80
-          echo "exit code ${PIPESTATUS[0]}"
-
   cases:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -92,9 +61,7 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
-      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA hybrid=$HYBRID_SHA
-      - run: node scripts/compile-speed/precedence-cases.js ../builds/master
-      - run: node scripts/compile-speed/precedence-cases.js ../builds/pr
+      - run: bash scripts/compile-speed/builds.sh hybrid=$HYBRID_SHA
       - run: node scripts/compile-speed/precedence-cases.js ../builds/hybrid
 
   compare:
@@ -114,37 +81,27 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
-      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA hybrid=$HYBRID_SHA unique=$UNIQUE_SHA
+      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA hybrid=$HYBRID_SHA
       - name: generated code of the hybrid compared with master
         run: node scripts/compile-speed/identity.js | grep -v '^  example' | head -40
         env:
           SHARD: ${{ matrix.shard }}/3
           BASE: master
           HEAD: hybrid
-      - name: generated code of 02f5db0c merged with master compared with master
-        if: ${{ always() }}
-        run: node scripts/compile-speed/identity.js | grep -v '^  example' | head -40
-        env:
-          SHARD: ${{ matrix.shard }}/3
-          BASE: master
-          HEAD: pr
-      - name: results of unique-small compared with master
-        if: ${{ always() }}
-        run: node scripts/compile-speed/identity.js | grep -v '^  example' | grep -E "shard|comparisons|different results|other code|time:"
-        env:
-          SHARD: ${{ matrix.shard }}/3
-          BASE: master
-          HEAD: unique
 
   compile-speed:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         include:
-          - {name: warm, tasks: "meta07:warm openapi:warm props500:warm", rounds: "20"}
-          - {name: cold, tasks: "meta07:cold openapi:cold props500:cold", rounds: "60"}
+          - {task: "meta07:cold", rounds: "150"}
+          - {task: "openapi:cold", rounds: "150"}
+          - {task: "props500:cold", rounds: "150"}
+          - {task: "meta07:warm", rounds: "30"}
+          - {task: "openapi:warm", rounds: "30"}
+          - {task: "props500:warm", rounds: "30"}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -154,48 +111,13 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
-      - run: bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA pr=$PR_SHA hybrid=$HYBRID_SHA
-      - name: compile time, ${{ matrix.name }}
+      - run: bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA pr=$PR_SHA hybrid1=$HYBRID1_SHA hybrid=$HYBRID_SHA
+      - name: compile time, ${{ matrix.task }}
         run: node scripts/compile-speed/bench-heads.js | tee bench.md
         env:
-          TASKS: ${{ matrix.tasks }}
-          CONFIGS: base base2 pr hybrid
+          TASKS: ${{ matrix.task }}
+          CONFIGS: base base2 pr hybrid1 hybrid
           ROUNDS: ${{ matrix.rounds }}
-          DEADLINE_MIN: "28"
-      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
-
-  unique-speed:
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ["0/3", "1/3", "2/3"]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          submodules: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - run: npm install
-      - run: git fetch --no-tags https://github.com/ajv-validator/ajv.git master
-      - name: builds
-        run: |
-          bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA small=$UNIQUE_SHA all=$UNIQUE_ALL_SHA
-          for build in base base2 small all; do node scripts/compile-speed/validate-gen.js ../builds/$build 9001; done
-      - name: generated code of 10 numbers
-        if: ${{ matrix.part == '0/3' }}
-        run: |
-          for b in base small; do echo "=== $b"; cat "../builds/$b/standalone/uniqueItems%2C%2010%20numbers.js"; echo; done
-      - name: benchmark
-        run: node scripts/compile-speed/multi-bench.js | tee bench.md
-        env:
-          MODE: validate
-          PR: "9001"
-          CONFIGS: base base2 small all
-          PART: ${{ matrix.part }}
-          ROUNDS: "16"
-          DEADLINE_MIN: "24"
+          MAX_WIDTH: "0.02"
+          DEADLINE_MIN: "32"
       - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
