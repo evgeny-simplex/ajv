@@ -6,6 +6,19 @@ const without = (schema, keyword) => {
   return rest
 }
 const items = (n, even, odd) => Array.from({length: n}, (_, i) => (i % 2 ? odd(i) : even(i)))
+const counting = (limits, n) => ({
+  schema: {
+    type: "array",
+    prefixItems: [true],
+    contains: {type: "string"},
+    ...limits,
+    unevaluatedItems: {type: "string"},
+  },
+  cases: [
+    [[1, ...Array.from({length: n}, (_, i) => `s${i}`)], true],
+    [[1, 2], false],
+  ],
+})
 
 const anyOfRefs = {
   type: "object",
@@ -425,6 +438,12 @@ exports.ajv = {
       [[1, 2], false],
     ],
   },
+  containsMin2x5: counting({minContains: 2}, 5),
+  containsMin2x20: counting({minContains: 2}, 20),
+  containsMin2x100: counting({minContains: 2}, 100),
+  containsMaxx5: counting({maxContains: 10}, 5),
+  containsMaxx20: counting({maxContains: 25}, 20),
+  containsMaxx100: counting({maxContains: 105}, 100),
   loneIf: {
     schema: {type: "object", if: {properties: {a: {type: "string"}}, required: ["a"]}},
     cases: [

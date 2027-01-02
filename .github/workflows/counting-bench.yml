@@ -1,0 +1,98 @@
+name: counting-bench
+
+on:
+  push:
+    branches: [ep/counting-bench-ci]
+
+env:
+  MASTER: 36dd6e8f
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: [ep/contains-bitmask, ep/contains-fused, ep/contains-item-errors]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.branch }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: git log -1 --format="%H %s"
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        run: |
+          git show ${{ github.sha }}:scripts/evaluated/coverage.js > ../coverage.js
+          git worktree add --detach ../base "$MASTER"
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          BASE_COMMIT="$MASTER" node ../coverage.js
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build master and the variants
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: >-
+            master=${{ env.MASTER }} first=origin/ep/contains-first-match
+            bitmask=origin/ep/contains-bitmask fused=origin/ep/contains-fused
+            item-errors=origin/ep/contains-item-errors
+      - name: generated code of the counting workloads, master to each variant
+        run: |
+          for build in first bitmask fused; do
+            node scripts/evaluated/shapes.js master $build containsMin2x5 containsMaxx5
+          done
+          node scripts/evaluated/shapes.js master item-errors containsPlain
+      - name: generated code of the test suite schemas and the workloads against master
+        run: SHOWN=5 node scripts/evaluated/identity.js master bitmask fused item-errors
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        head: [origin/ep/contains-first-match, origin/ep/contains-bitmask, origin/ep/contains-fused]
+        group: [containsMin2x5 containsMin2x20 containsMin2x100, containsMaxx5 containsMaxx20 containsMaxx100]
+        include:
+          - head: origin/ep/contains-item-errors
+            group: containsPlain containsItemsPlain metaValidate
+          - head: origin/ep/contains-first-match
+            group: loneIf loneIfItems containsPlain
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build base, base2 and head
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: base=${{ env.MASTER }} base2=${{ env.MASTER }} head=${{ matrix.head }}
+      - name: benchmark with confidence intervals
+        run: node scripts/evaluated/bench-ci.js | tee bench.md
+        env:
+          KIND: standalone
+          WORKLOADS: ${{ matrix.group }}
+          DEADLINE_MIN: "20"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
