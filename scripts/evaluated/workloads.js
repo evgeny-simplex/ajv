@@ -425,6 +425,20 @@ exports.ajv = {
       [[1, 2], false],
     ],
   },
+  loneIf: {
+    schema: {type: "object", if: {properties: {a: {type: "string"}}, required: ["a"]}},
+    cases: [
+      [{a: "x", b: 1}, true],
+      [1, true],
+    ],
+  },
+  loneIfItems: {
+    schema: {type: "array", items: {if: {prefixItems: [{const: "a"}]}}},
+    cases: [
+      [[["a"], ["b"]], true],
+      [1, true],
+    ],
+  },
   containsAnyOfUnevaluated: {
     schema: {
       type: "array",

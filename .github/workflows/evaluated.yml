@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        branch: [ep/contains-recheck, ep/if-annotations]
+        branch: [ep/contains-first-match, ep/if-annotations]
         node-version: [22.x, 24.x, 26.x]
     steps:
       - uses: actions/checkout@v4
@@ -70,24 +70,25 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master, the array records (#2824), the recheck and the if-only branch
+      - name: build master, the first-match variant and the if-only branch
         run: bash scripts/evaluated/builds.sh
         env:
           BUILDS: >-
-            master=${{ env.MASTER }} arrays=origin/ep/full-2020-12
-            recheck=origin/ep/contains-recheck if-only=origin/ep/if-annotations
+            master=${{ env.MASTER }} first=origin/ep/contains-first-match
+            if-only=origin/ep/if-annotations
       - name: probes of 23 Dec
         run: |
-          for build in master recheck; do
+          for build in master first; do
             echo "### $build"
             node scripts/evaluated/probes.js ../builds/$build
           done
-      - name: generated code of the contains benchmark schemas, master to recheck
+      - name: generated code of the contains benchmark schemas, master to first
         run: >-
-          node scripts/evaluated/shapes.js master recheck containsPlain containsUnevaluated
+          node scripts/evaluated/shapes.js master first containsPlain containsUnevaluated
           containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated containsAnyOfUnevaluated
+          loneIf
       - name: generated code of the test suite schemas and the workloads against master
-        run: SHOWN=30 node scripts/evaluated/identity.js master recheck if-only
+        run: SHOWN=40 node scripts/evaluated/identity.js master first if-only
 
   bench:
     runs-on: ubuntu-latest
@@ -96,24 +97,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: recheck against master, with unevaluatedItems
-            head: origin/ep/contains-recheck
+          - name: first against master, with unevaluatedItems
+            head: origin/ep/contains-first-match
             kind: standalone
             workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsAnyOfUnevaluated
-          - name: recheck against master, long arrays
-            head: origin/ep/contains-recheck
+          - name: first against master, long arrays
+            head: origin/ep/contains-first-match
             kind: standalone
             workloads: containsLongUnevaluated containsLong100Unevaluated containsLong1000Unevaluated
+          - name: recheck against master
+            head: origin/ep/contains-recheck
+            kind: standalone
+            workloads: containsUnevaluated containsLong100Unevaluated containsAnyOfUnevaluated
           - name: arrays (#2824) against master, long arrays and anyOf
             head: origin/ep/full-2020-12
             kind: standalone
             workloads: containsLong100Unevaluated containsLong1000Unevaluated containsAnyOfUnevaluated
-          - name: recheck against master, without readers
-            head: origin/ep/contains-recheck
+          - name: first against master, without readers
+            head: origin/ep/contains-first-match
             kind: standalone
             workloads: containsPlain containsItemsPlain metaValidate
-          - name: recheck against master, compilation
-            head: origin/ep/contains-recheck
+          - name: first against master, compilation
+            head: origin/ep/contains-first-match
             kind: compile
             workloads: containsPlain containsUnevaluated meta
     steps:
