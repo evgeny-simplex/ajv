@@ -95,6 +95,7 @@ function destructureValCxtES5(gen: CodeGen, opts: InstanceOptions): void {
 
 function topSchemaObjCode(it: SchemaObjCxt): void {
   const {schema, opts, gen} = it
+  it.propsRead = schema.unevaluatedProperties !== undefined
   it.itemsRead = schema.unevaluatedItems !== undefined
   validateFunction(it, () => {
     if (opts.$comment && schema.$comment) commentKeyword(it)
@@ -513,7 +514,8 @@ export class KeywordCxt implements KeywordErrorCxt {
       ...subschema,
       items: unreadEvaluated(this.it.items, subschema, "unevaluatedItems"),
       props: unreadEvaluated(this.it.props, subschema, "unevaluatedProperties"),
-      itemsRead: readsItems(this.it, subschema),
+      propsRead: reads(this.it.propsRead, subschema, "unevaluatedProperties"),
+      itemsRead: reads(this.it.itemsRead, subschema, "unevaluatedItems"),
       containsItems: undefined,
     }
     subschemaCode(nextContext, valid)
@@ -563,9 +565,9 @@ export class KeywordCxt implements KeywordErrorCxt {
     const flag = 1 << this.containsBranches++
     this.gen.code(_`${flags} |= ${flag}`)
     const branch = _`${flags} & ${flag}`
-    return contains.map(({cxt, applies}) => ({
-      cxt,
-      applies: applies === true ? branch : and(applies, branch),
+    return contains.map((c) => ({
+      ...c,
+      applies: c.applies === true ? branch : and(c.applies, branch),
     }))
   }
 
@@ -588,9 +590,13 @@ function unreadEvaluated(
   return undefined
 }
 
-function readsItems(it: SchemaCxt, {schema, data}: SubschemaContext): boolean | undefined {
-  if (typeof schema == "object" && schema.unevaluatedItems !== undefined) return true
-  return data === undefined ? it.itemsRead : false
+function reads(
+  read: boolean | undefined,
+  {schema, data}: SubschemaContext,
+  keyword: "unevaluatedProperties" | "unevaluatedItems"
+): boolean | undefined {
+  if (typeof schema == "object" && schema[keyword] !== undefined) return true
+  return data === undefined ? read : false
 }
 
 function keywordCode(

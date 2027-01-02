@@ -6,12 +6,14 @@ import type {
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
 import type {ContainsItems} from "../../compile"
-import {_, str, not, Name} from "../../compile/codegen"
+import {_, str, not, Name, Code} from "../../compile/codegen"
 import {alwaysValidSchema, Type} from "../../compile/util"
 import {resetErrorsCount} from "../../compile/errors"
 import N from "../../compile/names"
 
 export type UnevaluatedItemsError = ErrorObject<"unevaluatedItems", {limit: number}, AnySchema>
+
+type CheckItem = (i: Name, matched: Name) => void
 
 const error: KeywordErrorDefinition = {
   message: ({params: {len}}) => str`must NOT have more than ${len} items`,
@@ -33,7 +35,7 @@ const def: CodeKeywordDefinition = {
     }
     const contains = it.containsItems
     if (contains) {
-      const matchers = contains.map((c) => (c.applies === true ? match(c) : matchIf(c)))
+      const matchers = contains.map(matcher)
       if (schema === false) failUnmatched(items, matchers)
       else if (!alwaysValidSchema(it, schema)) validateUnmatched(items, matchers)
     } else if (schema === false) {
@@ -83,23 +85,33 @@ const def: CodeKeywordDefinition = {
       )
     }
 
-    function match(c: ContainsItems): (i: Name) => void {
+    function matcher(c: ContainsItems): (i: Name) => void {
+      const check = c.first ? checkAfter(c, c.first) : checkItem(c)
+      const guarded = c.applies === true ? check : checkIf(c.applies, check)
       return (i) => {
         const matched = gen.name("matched")
         const errs = gen.const("_errs", N.errors)
-        validateContains(c, i, matched)
+        guarded(i, matched)
         gen.if(not(matched))
         resetErrorsCount(gen, errs)
       }
     }
 
-    function matchIf(c: ContainsItems): (i: Name) => void {
-      return (i) => {
-        const matched = gen.var("matched", false)
-        const errs = gen.const("_errs", N.errors)
-        gen.if(c.applies, () => validateContains(c, i, matched))
-        gen.if(not(matched))
-        resetErrorsCount(gen, errs)
+    function checkItem(c: ContainsItems): CheckItem {
+      return (i, matched) => validateContains(c, i, matched)
+    }
+
+    function checkAfter(c: ContainsItems, first: Name): CheckItem {
+      return (i, matched) => {
+        gen.var(matched, _`${i} === ${first}`)
+        gen.if(_`${i} > ${first}`, () => validateContains(c, i, matched))
+      }
+    }
+
+    function checkIf(applies: Code, check: CheckItem): CheckItem {
+      return (i, matched) => {
+        gen.var(matched, false)
+        gen.if(applies, () => check(i, matched))
       }
     }
 
