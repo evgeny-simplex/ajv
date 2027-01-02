@@ -26,6 +26,7 @@ const itemSchemas = [
 const names = {
   plain: (i) => `key${i}`,
   slash: (i) => `key/${i}`,
+  tilde: (i) => `key~${i}`,
   both: (i) => `key~/${i}`,
 }
 const map = (n, name, value) => Object.fromEntries(range(n, (i) => [names[name](i), value(i)]))
@@ -125,6 +126,49 @@ for (const [label, opts] of [
     schema: () => ({type: "array", items: {$ref: "address"}}),
     data: () => range(1000, validAddress),
     valid: true,
+  }
+}
+for (const [label, opts] of [
+  ["default", {}],
+  ["allErrors", {allErrors: true}],
+]) {
+  workloads[`user keyword, ${label}, 1 invalid`] = {
+    pr: [2813],
+    inProcess: true,
+    cls: "ajv",
+    opts,
+    setup: failsKeyword,
+    schema: () => ({type: "array", items: {fails: true}}),
+    data: () => range(1, (i) => i),
+    valid: false,
+  }
+  workloads[`items $ref, ${label}, first of 2 invalid`] = {
+    pr: [2813],
+    cls: "ajv",
+    opts,
+    setup: (ajv) => ajv.addSchema(addressSchemas),
+    schema: () => ({type: "array", items: {$ref: "address"}}),
+    data: () => [invalidAddress(0), validAddress(1)],
+    valid: false,
+  }
+}
+const uniqueLengths = {
+  number: [2, 5, 10, 15, 20, 21, 25, 30, 50, 100],
+  string: [2, 3, 4, 5, 6, 8, 10, 20, 100],
+  "parsed string": [2, 3, 4, 5, 6, 8, 10, 20, 100],
+}
+for (const [kind, lengths] of Object.entries(uniqueLengths)) {
+  const type = kind === "number" ? "number" : "string"
+  for (const n of lengths) {
+    const items = () => range(n, (i) => (type === "number" ? i : `s${i}`))
+    workloads[`uniqueItems, ${n} ${kind}s`] = {
+      pr: [9001],
+      cls: "ajv",
+      opts: {},
+      schema: () => ({type: "array", items: {type}, uniqueItems: true}),
+      data: kind === "parsed string" ? () => JSON.parse(JSON.stringify(items())) : items,
+      valid: true,
+    }
   }
 }
 workloads["user keyword with errors, allErrors, 100 items"] = {
