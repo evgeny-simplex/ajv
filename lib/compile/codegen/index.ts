@@ -841,7 +841,9 @@ const MEMBER_CHAIN =
 
 function parConstant(c: SafeExpr): SafeExpr {
   if (typeof c == "number") return _`(${c})`
-  return c instanceof _Code && !MEMBER_CHAIN.test(c.str) ? _`(${c})` : c
+  if (!(c instanceof _Code)) return c
+  const s = c.str
+  return !s.trim() || s.includes(",") || MEMBER_CHAIN.test(s) ? c : _`(${c})`
 }
 
 function subtractNames(names: UsedNames, from: UsedNames): void {

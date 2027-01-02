@@ -552,6 +552,16 @@ describe("code generation", () => {
             "if(data === -(-1) || data === (5).valueOf()){log(3);}"
         )
       })
+
+      it('should keep empty and comma-separated "constant" expressions as they are', () => {
+        const data = new Name("data")
+        const empty = gen.const("empty", nil, true)
+        const args = gen.const("args", _`${data}, 1`, true)
+        gen.code(_`f(${empty})`)
+        gen.code(_`f(${args})`)
+        gen.optimize()
+        assertEqual(gen, "f();f(data, 1);")
+      })
     })
   })
 
