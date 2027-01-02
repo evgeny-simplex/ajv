@@ -7,9 +7,60 @@ on:
 env:
   MASTER_SHA: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
   PR_SHA: a3eb6638ce26662453c6c1458e0299c0a0971095
+  FIX_SHA: 71dbd5e2d7005eadfd0133cc8e5764aed7c95430
+  EXCLUDE: OpenAPI|refs07
 
 jobs:
-  scan:
+  test:
+    if: ${{ !contains(github.event.head_commit.message, 'bench only') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22.x, 24.x, 26.x]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FIX_SHA }}
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm install
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of the lib lines changed from master
+        if: ${{ matrix.node == '22.x' }}
+        env:
+          AJV_FULL_TEST: "true"
+          TS_NODE_COMPILER_OPTIONS: '{"allowJs":false}'
+        run: |
+          npx nyc --reporter=text-summary --reporter=lcov npm run test-spec
+          git diff -U0 $MASTER_SHA HEAD -- lib > $RUNNER_TEMP/changed.diff
+          git show $GITHUB_SHA:scripts/compile-speed/changed-coverage.js > $RUNNER_TEMP/changed-coverage.js
+          node $RUNNER_TEMP/changed-coverage.js $RUNNER_TEMP/changed.diff coverage/lcov.info
+      - name: the changed spec file with the library of the cherry-picked commit
+        if: ${{ matrix.node == '22.x' }}
+        run: |
+          git checkout $PR_SHA -- lib
+          npm run build > /dev/null
+          set +e
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts -R dot
+          echo "exit code $?"
+      - name: the changed spec file with the library of master
+        if: ${{ matrix.node == '22.x' }}
+        run: |
+          git checkout $MASTER_SHA -- lib
+          rm -f lib/runtime/escapeKey.ts
+          npm run build > /dev/null
+          set +e
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts -R dot
+          echo "exit code $?"
+
+  compare:
+    if: ${{ !contains(github.event.head_commit.message, 'bench only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -25,10 +76,47 @@ jobs:
         with:
           node-version: 22.x
       - run: npm install
-      - run: bash scripts/compile-speed/builds.sh pr=$PR_SHA master=$MASTER_SHA
-      - name: escape helpers declared and not called in the PR
-        run: node scripts/compile-speed/identity.js | grep -v '"kind"\|"case"\|"at"\|"base"\|"head"\|^{\|^}' | tee scan.md
+      - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
+      - name: generated code of the fix compared with the cherry-picked commit
+        run: |
+          set -o pipefail
+          node scripts/compile-speed/identity.js | grep -v '^  example' | tee compare.md
         env:
           SHARD: ${{ matrix.shard }}/3
           BASE: pr
-          HEAD: master
+          HEAD: fix
+      - name: instancePath of special names compared with master
+        if: ${{ always() && matrix.shard == 0 }}
+        run: node scripts/compile-speed/keys-probe.js master fix pr
+
+  bench:
+    if: ${{ !contains(github.event.head_commit.message, 'no bench') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["0/2", "1/2"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: builds
+        run: |
+          bash scripts/compile-speed/builds.sh base=$MASTER_SHA base2=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
+          for build in base base2 pr fix; do node scripts/compile-speed/validate-gen.js ../builds/$build 2815; done
+      - name: benchmark
+        run: node scripts/compile-speed/multi-bench.js | tee bench.md
+        env:
+          MODE: validate
+          PR: "2815"
+          CONFIGS: base base2 pr fix
+          PART: ${{ matrix.part }}
+          ROUNDS: "12"
+          DEADLINE_MIN: "17"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
