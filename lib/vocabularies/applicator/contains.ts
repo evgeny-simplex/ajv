@@ -86,6 +86,7 @@ const def: CodeKeywordDefinition = {
             dataProp: i,
             dataPropType: Type.Num,
             compositeRule: true,
+            createErrors: it.allErrors || it.compositeRule ? it.createErrors : false,
           },
           _valid
         )
