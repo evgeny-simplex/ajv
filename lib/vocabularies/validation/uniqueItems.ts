@@ -11,8 +11,8 @@ export type UniqueItemsError = ErrorObject<
   boolean | {$data: string}
 >
 
-const SMALL_PRIMITIVES = 20
-const SMALL_STRINGS = 5
+const SMALL_PRIMITIVES = 1000000
+const SMALL_STRINGS = 1000000
 
 const error: KeywordErrorDefinition = {
   message: ({params: {i, j}}) =>
