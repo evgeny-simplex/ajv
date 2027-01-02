@@ -6,6 +6,13 @@ const without = (schema, keyword) => {
   return rest
 }
 const items = (n, even, odd) => Array.from({length: n}, (_, i) => (i % 2 ? odd(i) : even(i)))
+const tuple = (n, len) => ({
+  schema: {type: "array", prefixItems: Array.from({length: n}, () => ({type: "number"}))},
+  cases: [
+    [Array.from({length: len}, (_, i) => i), true],
+    [["x"], false],
+  ],
+})
 
 const anyOfRefs = {
   type: "object",
@@ -425,6 +432,15 @@ exports.ajv = {
       [[1, 2], false],
     ],
   },
+  tuple2Full: tuple(2, 2),
+  tuple2Short: tuple(2, 1),
+  tuple2Empty: tuple(2, 0),
+  tuple5Full: tuple(5, 5),
+  tuple5Short: tuple(5, 2),
+  tuple5Empty: tuple(5, 0),
+  tuple20Full: tuple(20, 20),
+  tuple20Short: tuple(20, 10),
+  tuple20Empty: tuple(20, 0),
   containsAnyOfUnevaluated: {
     schema: {
       type: "array",

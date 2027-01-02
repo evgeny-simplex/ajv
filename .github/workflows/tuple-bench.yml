@@ -1,0 +1,89 @@
+name: tuple-bench
+
+on:
+  push:
+    branches: [ep/tuple-bench-ci]
+
+env:
+  MASTER: 36dd6e8f
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22.x, 24.x, 26.x]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ep/tuple-first-else
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+      - run: git log -1 --format="%H %s"
+      - run: npm install
+      - run: git submodule update --init
+      - run: npm run build
+      - run: npm run test-ci
+      - name: coverage of changed lines
+        if: matrix.node-version == '22.x'
+        run: |
+          git show ${{ github.sha }}:scripts/evaluated/coverage.js > ../coverage.js
+          git worktree add --detach ../base "$MASTER"
+          ln -s "$PWD/node_modules" ../base/node_modules
+          (cd ../base && npm run build > /dev/null)
+          BASE_COMMIT="$MASTER" node ../coverage.js
+
+  code:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: git submodule update --init
+      - name: build master and both variants
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: master=${{ env.MASTER }} valid-init=origin/ep/tuple-valid-init first-else=origin/ep/tuple-first-else
+      - name: size of the generated tuple code
+        run: node scripts/evaluated/tuple-size.js master valid-init first-else
+      - name: generated code of the tuple workloads, master to first-else
+        run: node scripts/evaluated/shapes.js master first-else tuple2Full tuple5Full
+      - name: generated code of the test suite schemas and the workloads against master
+        run: SHOWN=3 node scripts/evaluated/identity.js master first-else valid-init
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        head: [origin/ep/tuple-first-else, origin/ep/tuple-valid-init]
+        size: ["2", "5", "20"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build base, base2 and head
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: base=${{ env.MASTER }} base2=${{ env.MASTER }} head=${{ matrix.head }}
+      - name: benchmark with confidence intervals
+        run: node scripts/evaluated/bench-ci.js | tee bench.md
+        env:
+          KIND: standalone
+          WORKLOADS: tuple${{ matrix.size }}Full tuple${{ matrix.size }}Short tuple${{ matrix.size }}Empty
+          DEADLINE_MIN: "20"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
