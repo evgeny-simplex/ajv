@@ -583,6 +583,33 @@ describe("User-defined keywords", () => {
       })
     })
 
+    it('should validate "code" keyword with constant Name in cxt.pass', () => {
+      testEvenKeyword({
+        keyword: "x-even",
+        type: "number",
+        code: (cxt) =>
+          cxt.pass(cxt.gen.const("ok", _`${cxt.data} % 2 ${cxt.schema ? _`===` : _`!==`} 0`, true)),
+      })
+    })
+
+    it('should validate subschema of "code" keyword for expression data', () => {
+      ajv = new _Ajv()
+      ajv.addKeyword({
+        keyword: "firstOf",
+        type: "object",
+        schemaType: "object",
+        code(cxt) {
+          const valid = cxt.gen.name("valid")
+          cxt.subschema({keyword: "firstOf", data: _`${cxt.data}.a || ${cxt.data}.b`}, valid)
+          cxt.pass(valid)
+        },
+      })
+      const validate = ajv.compile({type: "object", firstOf: {const: 5}})
+      validate({a: 5, b: 7}).should.equal(true)
+      validate({a: 0, b: 5}).should.equal(true)
+      validate({a: 0, b: 7}).should.equal(false)
+    })
+
     it('should pass parent schema to "inline" keyword', () => {
       testRangeKeyword({
         keyword: "x-range",

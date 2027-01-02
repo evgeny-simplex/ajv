@@ -450,6 +450,8 @@ type EndBlockNodeType =
 
 type Constants = Record<string, SafeExpr | undefined>
 
+class ExprConstant extends _Code {}
+
 export interface CodeGenOptions {
   es5?: boolean
   lines?: boolean
@@ -516,26 +518,28 @@ export class CodeGen {
     varKind: Name,
     nameOrPrefix: Name | string,
     rhs?: SafeExpr,
-    constant?: boolean
+    constant?: boolean | "atomic"
   ): Name {
     const name = this._scope.toName(nameOrPrefix)
-    if (rhs !== undefined && constant) this._constants[name.str] = rhs
+    if (rhs !== undefined && constant) {
+      this._constants[name.str] = constant === "atomic" ? rhs : exprConstant(rhs)
+    }
     this._leafNode(new Def(varKind, name, rhs))
     return name
   }
 
   // `const` declaration (`var` in es5 mode)
-  const(nameOrPrefix: Name | string, rhs: SafeExpr, _constant?: boolean): Name {
+  const(nameOrPrefix: Name | string, rhs: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.const, nameOrPrefix, rhs, _constant)
   }
 
   // `let` declaration with optional assignment (`var` in es5 mode)
-  let(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean): Name {
+  let(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.let, nameOrPrefix, rhs, _constant)
   }
 
   // `var` declaration with optional assignment
-  var(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean): Name {
+  var(nameOrPrefix: Name | string, rhs?: SafeExpr, _constant?: boolean | "atomic"): Name {
     return this._def(varKinds.var, nameOrPrefix, rhs, _constant)
   }
 
@@ -804,18 +808,69 @@ function addExprNames(names: UsedNames, from: SafeExpr): UsedNames {
   return from instanceof _CodeOrName ? addNames(names, from.names) : names
 }
 
+function exprConstant(c: SafeExpr): SafeExpr {
+  if (c instanceof _Code) return new ExprConstant(c._items)
+  return typeof c == "number" ? new ExprConstant([c]) : c
+}
+
+const SIMPLE_EXPR =
+  /^[a-z$_][a-z$_0-9]*(?:\.[a-z$_][a-z$_0-9]*|\[(?:[a-z$_][a-z$_0-9]*|\d+|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\])*$/i
+
 function optimizeExpr<T extends SafeExpr | Code>(expr: T, names: UsedNames, constants: Constants): T
 function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): SafeExpr {
   if (expr instanceof Name) return replaceName(expr)
   if (!canOptimize(expr)) return expr
   return new _Code(
-    expr._items.reduce((items: CodeItem[], c: SafeExpr | string) => {
+    expr._items.reduce((items: CodeItem[], c: SafeExpr | string, i: number) => {
       if (c instanceof Name) c = replaceName(c)
-      if (c instanceof _Code) items.push(...c._items)
-      else items.push(c)
+      if (c instanceof _Code) {
+        if (c instanceof ExprConstant && needsPar(c, items, expr._items, i + 1)) {
+          items.push("(", ...c._items, ")")
+        } else {
+          items.push(...c._items)
+        }
+      } else {
+        items.push(c)
+      }
       return items
     }, [])
   )
+
+  function needsPar(
+    c: ExprConstant,
+    before: readonly CodeItem[],
+    after: readonly CodeItem[],
+    from: number
+  ): boolean {
+    const s = c.str
+    if (!s.trim() || SIMPLE_EXPR.test(s)) return false
+    const n = c._items[0]
+    if (c._items.length === 1 && typeof n == "number" && n >= 0) {
+      return nextNonWsChar(after, from) === "."
+    }
+    return !isDelimited(before, after, from)
+  }
+
+  function isDelimited(
+    before: readonly CodeItem[],
+    after: readonly CodeItem[],
+    from: number
+  ): boolean {
+    const prev = lastNonWsChar(before)
+    if (prev && !"([,{;".includes(prev)) return false
+    const next = nextNonWsChar(after, from)
+    return !next || ")]},;".includes(next)
+  }
+
+  function nextNonWsChar(items: readonly CodeItem[], from: number): string {
+    for (let i = from; i < items.length; i++) {
+      const c = items[i]
+      const rep = c instanceof Name && names[c.str] === 1 ? constants[c.str] : undefined
+      const s = `${rep !== undefined ? rep : c}`.trim()
+      if (s) return s[0]
+    }
+    return ""
+  }
 
   function replaceName(n: Name): SafeExpr {
     const c = constants[n.str]
@@ -832,6 +887,14 @@ function optimizeExpr(expr: SafeExpr, names: UsedNames, constants: Constants): S
       )
     )
   }
+}
+
+function lastNonWsChar(items: readonly CodeItem[]): string {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const s = `${items[i]}`.trim()
+    if (s) return s[s.length - 1]
+  }
+  return ""
 }
 
 function subtractNames(names: UsedNames, from: UsedNames): void {
