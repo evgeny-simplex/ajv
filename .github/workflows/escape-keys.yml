@@ -12,7 +12,7 @@ env:
 
 jobs:
   test:
-    if: ${{ !contains(github.event.head_commit.message, 'bench only') }}
+    if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'compare only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -90,7 +90,7 @@ jobs:
         run: node scripts/compile-speed/keys-probe.js master fix pr
 
   bench:
-    if: ${{ !contains(github.event.head_commit.message, 'no bench') }}
+    if: ${{ !contains(github.event.head_commit.message, 'no bench') && !contains(github.event.head_commit.message, 'compare only') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:

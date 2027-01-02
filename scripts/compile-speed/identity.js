@@ -317,7 +317,7 @@ function unusedEscapes(rec, lib) {
   return unused
 }
 
-function normalize(code, lib, index) {
+function removeUnused(code, lib, index) {
   for (const name of escapeNames(code, lib, index)) {
     if (isCalled(code, name)) continue
     for (const kind of ["const", "var"]) {
@@ -327,15 +327,29 @@ function normalize(code, lib, index) {
       }
     }
   }
+  return code
+}
+
+function sortDecls(code, lib) {
   if (lib.escapeKey) code = code.split(lib.escapeKey.code).join("ESCAPE_FN")
-  code = code.replace(/\bfunc\d+\b/g, "func#").replace(/scope\.func\[\d+\]/g, "scope.func[#]")
   const decls = []
-  code = code.replace(/(const|var) func# = (scope\.func\[#\]|ESCAPE_FN|require\("[^"]+"\)\.default);\n?/g, (d) => {
+  code = code.replace(/(const|var) func\d+ = (scope\.func\[\d+\]|ESCAPE_FN|require\("[^"]+"\)\.default);\n?/g, (d) => {
     decls.push(d.trim())
     return ""
   })
   return code + "\n" + decls.sort().join("\n")
 }
+
+const renumber = (code) => code.replace(/\bfunc\d+\b/g, "func#").replace(/scope\.func\[\d+\]/g, "scope.func[#]")
+
+function normalize(code, lib, index, level) {
+  code = removeUnused(code, lib, index)
+  if (level >= 1) code = sortDecls(code, lib)
+  if (level >= 2) code = sortDecls(renumber(code), lib)
+  return code
+}
+
+const levelCounts = [0, 0, 0]
 
 const start = Date.now()
 let total = 0
@@ -380,13 +394,19 @@ for (const c of cases) {
       if (differences.length < 10) differences.push({kind: "result", case: label, ...firstDifference(expected.filter(isResult), actual.filter(isResult))})
       continue
     }
-    const normBase = expected.filter(isCode).map((e) => normalize(e[e.length - 1], base, escapeIndexOf(expected)))
-    const normHead = actual.filter(isCode).map((e) => normalize(e[e.length - 1], head, escapeIndexOf(actual)))
-    if (json(normBase) !== json(normHead)) {
+    let level = 0
+    let normBase, normHead
+    for (; level < 3; level++) {
+      normBase = expected.filter(isCode).map((e) => normalize(e[e.length - 1], base, escapeIndexOf(expected), level))
+      normHead = actual.filter(isCode).map((e) => normalize(e[e.length - 1], head, escapeIndexOf(actual), level))
+      if (json(normBase) === json(normHead)) break
+    }
+    if (level === 3) {
       unexplained++
       if (differences.length < 10) differences.push({kind: "code", case: label, ...firstDifference(normBase, normHead)})
       continue
     }
+    levelCounts[level]++
     explained++
   }
 }
@@ -395,6 +415,7 @@ console.log(`shard ${shardIndex}/${shardCount}: ${cases.length} cases, ${optionS
 console.log(`comparisons: ${total}, identical: ${identical}, different: ${total - identical}`)
 console.log(`different results, errors or exceptions: ${resultDifferences}`)
 console.log(`code identical after removing unused escape declarations and renumbering helpers: ${explained}; other code differences: ${unexplained}`)
+console.log(`  of them identical after removing unused escape declarations: ${levelCounts[0]}; after also sorting helper declarations: ${levelCounts[1]}; after also renumbering helpers: ${levelCounts[2]}`)
 console.log(`escape helpers declared and not called: ${process.env.BASE || "base"} ${baseUnused}, ${process.env.HEAD || "head"} ${headUnused}`)
 console.log(`generated functions and standalone modules compared: ${functions}, ${(bytes / 1e6).toFixed(1)} MB`)
 console.log(`time: ${((Date.now() - start) / 1000).toFixed(1)} s`)
