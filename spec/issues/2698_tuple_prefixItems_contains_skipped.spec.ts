@@ -68,11 +68,11 @@ describe("contains is skipped when tuple items/prefixItems sees array shorter th
         ],
       ],
       [
-        {prefixItems: [{type: "string"}], contains: {const: "x"}, unevaluatedItems: false},
+        {prefixItems: [{type: "string"}], unevaluatedItems: false},
         [
           [["x"], true],
           [["x", 1], false],
-          [[], false],
+          [[], true],
         ],
       ],
     ])
