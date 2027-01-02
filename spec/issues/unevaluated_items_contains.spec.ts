@@ -53,6 +53,28 @@ describe("items evaluated by contains", function () {
     assertResults({contains: {type: "string"}, unevaluatedItems: true}, [[[1, "a"], true]])
   })
 
+  it("should check the items after the first match, also when it is in prefixItems", () => {
+    assertResults(
+      {prefixItems: [{type: "string"}], contains: {type: "string"}, unevaluatedItems: false},
+      [
+        [["a", "b"], true],
+        [["a", 1], false],
+        [["a", "b", 1], false],
+      ]
+    )
+  })
+
+  it("should apply minContains to the items recorded for unevaluatedItems", () => {
+    assertResults(
+      {contains: {type: "string"}, minContains: 2, unevaluatedItems: {type: "number"}},
+      [
+        [["a", 1, "b"], true],
+        [["a", 1, "b", null], false],
+        [["a", 1], false],
+      ]
+    )
+  })
+
   it("should apply maxContains to the items recorded for unevaluatedItems", () => {
     assertResults(
       {contains: {type: "string"}, maxContains: 1, unevaluatedItems: {type: "number"}},

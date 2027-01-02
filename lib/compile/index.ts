@@ -57,6 +57,7 @@ export interface SchemaCxt {
   // You only need to use it if you have many steps in your keywords and potentially can define multiple errors.
   props?: EvaluatedProperties | Name // properties evaluated by this schema - used by parent schema or assigned to validation function
   items?: EvaluatedItems | Name // last item evaluated by this schema - used by parent schema or assigned to validation function
+  propsRead?: boolean
   itemsRead?: boolean
   containsItems?: ContainsItems[]
   jtdDiscriminator?: string
@@ -69,6 +70,7 @@ export interface SchemaCxt {
 export interface ContainsItems {
   cxt: KeywordCxt
   applies: Code | true
+  first?: Name
 }
 
 export interface SchemaObjCxt extends SchemaCxt {

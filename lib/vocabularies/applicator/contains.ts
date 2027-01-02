@@ -62,10 +62,11 @@ const def: CodeKeywordDefinition = {
       return
     }
 
-    if (recordItems) recordMatchingItems()
-    else it.items = true
+    const firstMatch = recordContains()
     const valid = gen.name("valid")
-    if (max === undefined && min === 1) {
+    if (firstMatch) {
+      validateItems(valid, (i) => gen.if(valid, () => gen.assign(firstMatch, i).break()))
+    } else if (max === undefined && min === 1) {
       validateItems(valid, () => gen.if(valid, () => gen.break()))
     } else if (min === 0) {
       gen.let(valid, true)
@@ -82,11 +83,22 @@ const def: CodeKeywordDefinition = {
       validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)))
     }
 
-    function recordMatchingItems(): void {
-      it.containsItems = [...(it.containsItems || []), {cxt, applies: true}]
+    function recordContains(): Name | undefined {
+      if (!recordItems) {
+        it.items = true
+        return undefined
+      }
+      let first: Name | undefined
+      if (max === undefined && min === 1) first = gen.var("first", len)
+      recordMatchingItems(first)
+      return first
     }
 
-    function validateItems(_valid: Name, block: () => void): void {
+    function recordMatchingItems(first?: Name): void {
+      it.containsItems = [...(it.containsItems || []), {cxt, applies: true, first}]
+    }
+
+    function validateItems(_valid: Name, block: (i: Name) => void): void {
       gen.forRange("i", 0, len, (i) => {
         cxt.subschema(
           {
@@ -97,7 +109,7 @@ const def: CodeKeywordDefinition = {
           },
           _valid
         )
-        block()
+        block(i)
       })
     }
 
