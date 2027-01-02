@@ -7,7 +7,7 @@ on:
 env:
   MASTER_SHA: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
   PR_SHA: a3eb6638ce26662453c6c1458e0299c0a0971095
-  FIX_SHA: 71dbd5e2d7005eadfd0133cc8e5764aed7c95430
+  FIX_SHA: b62b19a7ec78bf72141e7e62b521cd05aced355f
   EXCLUDE: OpenAPI|refs07
 
 jobs:
@@ -41,22 +41,41 @@ jobs:
           git diff -U0 $MASTER_SHA HEAD -- lib > $RUNNER_TEMP/changed.diff
           git show $GITHUB_SHA:scripts/compile-speed/changed-coverage.js > $RUNNER_TEMP/changed-coverage.js
           node $RUNNER_TEMP/changed-coverage.js $RUNNER_TEMP/changed.diff coverage/lcov.info
-      - name: the changed spec file with the library of the cherry-picked commit
+      - name: uncovered branch arms of the fix
         if: ${{ matrix.node == '22.x' }}
         run: |
+          git show $GITHUB_SHA:scripts/compile-speed/uncovered.js > $RUNNER_TEMP/uncovered.js
+          node $RUNNER_TEMP/uncovered.js coverage/lcov.info | tee $RUNNER_TEMP/fix-uncovered.txt
+      - name: uncovered branch arms of master
+        if: ${{ matrix.node == '22.x' }}
+        env:
+          AJV_FULL_TEST: "true"
+          TS_NODE_COMPILER_OPTIONS: '{"allowJs":false}'
+        run: |
+          git checkout $MASTER_SHA -- lib spec
+          rm -f lib/runtime/escapeKey.ts
+          npm run build > /dev/null
+          npx nyc --reporter=text-summary --reporter=lcov npm run test-spec
+          node $RUNNER_TEMP/uncovered.js coverage/lcov.info | tee $RUNNER_TEMP/master-uncovered.txt
+          echo "difference, master < and fix >:"
+          diff <(sed 's/ | arm .*//' $RUNNER_TEMP/master-uncovered.txt | sort) <(sed 's/ | arm .*//' $RUNNER_TEMP/fix-uncovered.txt | sort) || true
+      - name: the changed spec files with the library of the cherry-picked commit
+        if: ${{ matrix.node == '22.x' }}
+        run: |
+          git checkout $FIX_SHA -- spec
           git checkout $PR_SHA -- lib
           npm run build > /dev/null
           set +e
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts -R dot
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts spec/codegen_exports.spec.ts -R dot
           echo "exit code $?"
-      - name: the changed spec file with the library of master
+      - name: the changed spec files with the library of master
         if: ${{ matrix.node == '22.x' }}
         run: |
           git checkout $MASTER_SHA -- lib
           rm -f lib/runtime/escapeKey.ts
           npm run build > /dev/null
           set +e
-          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts -R dot
+          npx cross-env TS_NODE_PROJECT=spec/tsconfig.json mocha -r ts-node/register spec/standalone.spec.ts spec/codegen_exports.spec.ts -R dot
           echo "exit code $?"
 
   compare:
