@@ -30,6 +30,7 @@ export function validateTuple(
   }
   const valid = gen.name("valid")
   const len = gen.const("len", _`${data}.length`)
+  if (!it.allErrors) gen.var(valid, true)
   schArr.forEach((sch: AnySchema, i: number) => {
     if (alwaysValidSchema(it, sch)) return
     gen.if(_`${len} > ${i}`)
@@ -41,7 +42,6 @@ export function validateTuple(
       },
       valid
     )
-    if (!it.allErrors) gen.else().var(valid, true)
     gen.endIf()
     cxt.ok(valid)
   })
