@@ -5,8 +5,7 @@ on:
     branches: [ep/evaluated-ci]
 
 env:
-  MASTER: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
-  FULL: origin/ep/full-2020-12
+  MASTER: 36dd6e8f
 
 jobs:
   test:
@@ -15,11 +14,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        branch: [ep/contains-recheck, ep/if-annotations]
         node-version: [22.x, 24.x, 26.x]
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ep/full-2020-12
+          ref: ${{ matrix.branch }}
           fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
@@ -70,17 +70,68 @@ jobs:
           node-version: 22.x
       - run: npm install
       - run: git submodule update --init
-      - name: build master and full
+      - name: build master, the array records (#2824), the recheck and the if-only branch
         run: bash scripts/evaluated/builds.sh
         env:
-          BUILDS: master=${{ env.MASTER }} full=${{ env.FULL }}
+          BUILDS: >-
+            master=${{ env.MASTER }} arrays=origin/ep/full-2020-12
+            recheck=origin/ep/contains-recheck if-only=origin/ep/if-annotations
       - name: probes of 23 Dec
         run: |
-          for build in master full; do
+          for build in master recheck; do
             echo "### $build"
             node scripts/evaluated/probes.js ../builds/$build
           done
+      - name: generated code of the contains benchmark schemas, master to recheck
+        run: >-
+          node scripts/evaluated/shapes.js master recheck containsPlain containsUnevaluated
+          containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated containsAnyOfUnevaluated
       - name: generated code of the test suite schemas and the workloads against master
-        run: SHOWN=20 node scripts/evaluated/identity.js master full
-      - name: generated code of the workloads, master to full
-        run: node scripts/evaluated/shapes.js master full
+        run: SHOWN=30 node scripts/evaluated/identity.js master recheck if-only
+
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: recheck against master, with unevaluatedItems
+            head: origin/ep/contains-recheck
+            kind: standalone
+            workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsAnyOfUnevaluated
+          - name: recheck against master, long arrays
+            head: origin/ep/contains-recheck
+            kind: standalone
+            workloads: containsLongUnevaluated containsLong100Unevaluated containsLong1000Unevaluated
+          - name: arrays (#2824) against master, long arrays and anyOf
+            head: origin/ep/full-2020-12
+            kind: standalone
+            workloads: containsLong100Unevaluated containsLong1000Unevaluated containsAnyOfUnevaluated
+          - name: recheck against master, without readers
+            head: origin/ep/contains-recheck
+            kind: standalone
+            workloads: containsPlain containsItemsPlain metaValidate
+          - name: recheck against master, compilation
+            head: origin/ep/contains-recheck
+            kind: compile
+            workloads: containsPlain containsUnevaluated meta
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - name: build base, base2 and head
+        run: bash scripts/evaluated/builds.sh
+        env:
+          BUILDS: base=${{ env.MASTER }} base2=${{ env.MASTER }} head=${{ matrix.head }}
+      - name: benchmark with confidence intervals
+        run: node scripts/evaluated/bench-ci.js | tee bench.md
+        env:
+          KIND: ${{ matrix.kind }}
+          WORKLOADS: ${{ matrix.workloads }}
+          DEADLINE_MIN: "20"
+      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"

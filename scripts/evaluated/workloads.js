@@ -401,6 +401,41 @@ exports.ajv = {
       [[1, 2], false],
     ],
   },
+  containsLong100Unevaluated: {
+    schema: {
+      type: "array",
+      prefixItems: [true],
+      contains: {type: "string"},
+      unevaluatedItems: {type: "string"},
+    },
+    cases: [
+      [[1, ...Array.from({length: 100}, (_, i) => `s${i}`)], true],
+      [[1, 2], false],
+    ],
+  },
+  containsLong1000Unevaluated: {
+    schema: {
+      type: "array",
+      prefixItems: [true],
+      contains: {type: "string"},
+      unevaluatedItems: {type: "string"},
+    },
+    cases: [
+      [[1, ...Array.from({length: 1000}, (_, i) => `s${i}`)], true],
+      [[1, 2], false],
+    ],
+  },
+  containsAnyOfUnevaluated: {
+    schema: {
+      type: "array",
+      anyOf: [{contains: {type: "string"}}, {prefixItems: [true]}],
+      unevaluatedItems: false,
+    },
+    cases: [
+      [[1, "a", "b", "c"], true],
+      [[1, 2], false],
+    ],
+  },
   refPatterns: {
     schema: {
       type: "object",
