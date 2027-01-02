@@ -6,6 +6,19 @@ const without = (schema, keyword) => {
   return rest
 }
 const items = (n, even, odd) => Array.from({length: n}, (_, i) => (i % 2 ? odd(i) : even(i)))
+const record = {
+  type: "object",
+  required: ["id", "name"],
+  properties: {id: {type: "integer", minimum: 0}, name: {type: "string", minLength: 1}},
+}
+const counting = (limits, n, contains = {type: "string"}, item = (i) => `s${i}`) => ({
+  schema: {type: "array", prefixItems: [true], contains, ...limits, unevaluatedItems: contains},
+  cases: [
+    [[1, ...Array.from({length: n}, (_, i) => item(i))], true],
+    [[1, 2], false],
+  ],
+})
+const countingRecords = (limits, n) => counting(limits, n, record, (i) => ({id: i, name: `n${i}`}))
 
 const anyOfRefs = {
   type: "object",
@@ -425,18 +438,28 @@ exports.ajv = {
       [[1, 2], false],
     ],
   },
+  containsMin2x5: counting({minContains: 2}, 5),
+  containsMin2x20: counting({minContains: 2}, 20),
+  containsMin2x100: counting({minContains: 2}, 100),
+  containsMaxx5: counting({maxContains: 10}, 5),
+  containsMaxx20: counting({maxContains: 25}, 20),
+  containsMaxx100: counting({maxContains: 105}, 100),
+  containsMin2Recordsx20: countingRecords({minContains: 2}, 20),
+  containsMin2Recordsx100: countingRecords({minContains: 2}, 100),
+  containsMaxRecordsx20: countingRecords({maxContains: 25}, 20),
+  containsMaxRecordsx100: countingRecords({maxContains: 105}, 100),
   loneIf: {
     schema: {type: "object", if: {properties: {a: {type: "string"}}, required: ["a"]}},
     cases: [
       [{a: "x", b: 1}, true],
-      [1, true],
+      [1, false],
     ],
   },
   loneIfItems: {
     schema: {type: "array", items: {if: {prefixItems: [{const: "a"}]}}},
     cases: [
       [[["a"], ["b"]], true],
-      [1, true],
+      [1, false],
     ],
   },
   containsAnyOfUnevaluated: {
