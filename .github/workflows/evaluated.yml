@@ -5,7 +5,7 @@ on:
     branches: [ep/evaluated-ci]
 
 env:
-  MASTER: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
+  MASTER: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
   FULL: origin/ep/full-2020-12
 
 jobs:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18.x, 20.x, 22.x, 24.x]
+        node-version: [22.x, 24.x, 26.x]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,45 +84,3 @@ jobs:
         run: SHOWN=20 node scripts/evaluated/identity.js master full
       - name: generated code of the workloads, master to full
         run: node scripts/evaluated/shapes.js master full
-
-  bench:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: full against master, validation without readers
-            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
-            head: origin/ep/full-2020-12
-            kind: standalone
-            workloads: containsPlain containsItemsPlain metaValidate
-          - name: full against master, validation with unevaluatedItems
-            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
-            head: origin/ep/full-2020-12
-            kind: standalone
-            workloads: containsUnevaluated containsOnlyUnevaluated containsAllOfUnevaluated containsLongUnevaluated
-          - name: full against master, compilation
-            base: 507d28422a9fdf10bc8afccd0ad82a3149d2c658
-            head: origin/ep/full-2020-12
-            kind: compile
-            workloads: containsPlain containsUnevaluated meta
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22.x
-      - run: npm install
-      - name: build base, base2 and head
-        run: bash scripts/evaluated/builds.sh
-        env:
-          BUILDS: base=${{ matrix.base }} base2=${{ matrix.base }} head=${{ matrix.head }}
-      - name: benchmark with confidence intervals
-        run: node scripts/evaluated/bench-ci.js | tee bench.md
-        env:
-          KIND: ${{ matrix.kind }}
-          WORKLOADS: ${{ matrix.workloads }}
-          DEADLINE_MIN: "20"
-      - run: cat bench.md >> "$GITHUB_STEP_SUMMARY"
