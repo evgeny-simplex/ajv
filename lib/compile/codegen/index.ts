@@ -668,6 +668,10 @@ export class CodeGen {
     return this._endBlockNode(For)
   }
 
+  inLoop(): boolean {
+    return this._nodes.some((n) => n instanceof For)
+  }
+
   // `label` statement
   label(label: Name): CodeGen {
     return this._leafNode(new Label(label))

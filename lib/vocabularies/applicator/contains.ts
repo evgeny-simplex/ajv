@@ -62,6 +62,7 @@ const def: CodeKeywordDefinition = {
     it.items = true
     const valid = gen.name("valid")
     if (max === undefined && min === 1) {
+      if (gen.inLoop()) gen.var(valid, false)
       validateItems(valid, () => gen.if(valid, () => gen.break()))
     } else if (min === 0) {
       gen.let(valid, true)
