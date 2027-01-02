@@ -92,6 +92,7 @@ jobs:
       - run: npm install
       - run: bash scripts/compile-speed/builds.sh master=$MASTER_SHA pr=$PR_SHA fix=$FIX_SHA
       - run: node scripts/compile-speed/print-code.js master pr fix
+      - run: node scripts/compile-speed/keys-probe.js master fix pr
 
   compare:
     if: ${{ !contains(github.event.head_commit.message, 'bench only') && !contains(github.event.head_commit.message, 'code only') }}
