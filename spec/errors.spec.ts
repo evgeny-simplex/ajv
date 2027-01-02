@@ -551,6 +551,22 @@ describe("Validation errors", () => {
         keywordErrors.should.have.length(1)
       }
     })
+
+    it("should not change errors of referenced schemas", () => {
+      ajv = new _Ajv({allErrors: true, inlineRefs: false})
+      ajv.addSchema({$id: "a", type: "string"})
+      ajv.addSchema({$id: "b", type: "number"})
+      const validate = ajv.compile({
+        type: "object",
+        properties: {a: {$ref: "a"}, b: {$ref: "b"}, c: {type: "string"}},
+      })
+      validate({a: 1, b: "x", c: 1}).should.equal(false)
+      const paths = (v?: {errors?: {instancePath: string}[] | null}): string[] =>
+        (v?.errors ?? []).map((e) => e.instancePath)
+      paths(validate).should.eql(["/a", "/b", "/c"])
+      paths(ajv.getSchema("a")).should.eql(["/a"])
+      paths(ajv.getSchema("b")).should.eql(["/b"])
+    })
   })
 
   it('"items" errors should include item index without quotes in instancePath (#48)', () => {

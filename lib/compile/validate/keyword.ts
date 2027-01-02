@@ -107,7 +107,6 @@ function addErrs(cxt: KeywordCxt, errs: Code): void {
     _`Array.isArray(${errs})`,
     () => {
       const append = useFunc(gen, appendErrors)
-      // errors array of the keyword is copied, because it can be reused by the keyword
       gen
         .assign(N.vErrors, _`${append}(${N.vErrors} || [], ${errs})`)
         .assign(N.errors, _`${N.vErrors}.length`)

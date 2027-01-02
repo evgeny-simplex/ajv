@@ -97,7 +97,7 @@ export function callRef(cxt: KeywordCxt, v: Code, sch?: SchemaEnv, $async?: bool
   function addErrorsFrom(source: Code): void {
     const errs = _`${source}.errors`
     const append = useFunc(gen, appendErrors)
-    gen.assign(N.vErrors, _`${N.vErrors} === null ? ${errs} : ${append}(${N.vErrors}, ${errs})`) // TODO tagged
+    gen.assign(N.vErrors, _`${append}(${N.vErrors} || [], ${errs})`) // TODO tagged
     gen.assign(N.errors, _`${N.vErrors}.length`)
   }
 
