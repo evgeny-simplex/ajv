@@ -27,14 +27,18 @@ const def: CodeKeywordDefinition = {
   error,
   code(cxt: KeywordCxt) {
     const {gen, schema, data, it} = cxt
-    if (it.items === true) return
+    const fused = it.containsItems?.find((c) => c.fused)
+    if (it.items === true && !fused) return
     const len = gen.const("len", _`${data}.length`)
-    let items: Name | number = it.items || 0
+    let items: Name | number = it.items === true ? len : it.items || 0
     if (items instanceof Name) {
       items = gen.const("items", _`${items} === true ? ${len} : ${items} || 0`)
     }
     const contains = it.containsItems
-    if (contains) {
+    if (fused?.fused) {
+      const others = (contains || []).filter((c) => c !== fused).map(matcher)
+      fusedContains(fused, fused.fused, items, others)
+    } else if (contains) {
       const matchers = contains.map(matcher)
       if (schema === false) failUnmatched(items, matchers)
       else if (!alwaysValidSchema(it, schema)) validateUnmatched(items, matchers)
@@ -70,6 +74,49 @@ const def: CodeKeywordDefinition = {
         if (!it.allErrors) gen.if(not(valid), () => gen.break())
       })
       cxt.ok(valid)
+    }
+
+    function fusedContains(
+      c: ContainsItems,
+      {min, max}: {min: number; max?: number},
+      from: Name | number,
+      matchers: ((i: Name) => void)[]
+    ): void {
+      const count = gen.let("count", 0)
+      const unevaluated = gen.let("unevaluated")
+      const errsBefore = gen.const("_errs", N.errors)
+      let action = (_i: Name): void => {}
+      if (schema === false) {
+        action = (i) => gen.if(_`${unevaluated} === undefined`, () => gen.assign(unevaluated, i))
+      } else if (!alwaysValidSchema(it, schema)) {
+        action = (i) =>
+          cxt.subschema(
+            {keyword: "unevaluatedItems", dataProp: i, dataPropType: Type.Num},
+            gen.name("valid")
+          )
+      }
+      const exceeded = max === undefined ? undefined : _`${count} > ${max}`
+      gen.forRange("i", 0, len, (i) =>
+        gen.block(() => {
+          const matched = gen.name("matched")
+          const errs = gen.const("_errs", N.errors)
+          validateContains(c, i, matched)
+          gen.if(matched, () => gen.code(_`${count}++`), () => resetErrorsCount(gen, errs))
+          if (exceeded) gen.if(exceeded, () => gen.break())
+          gen.if(_`!${matched} && ${i} >= ${from}`)
+          for (const m of matchers) m(i)
+          action(i)
+        })
+      )
+      let cond = _`${count} >= ${min}`
+      if (max !== undefined) cond = _`${cond} && ${count} <= ${max}`
+      c.cxt.pass(cond)
+      if (schema === false) {
+        cxt.setParams({len: unevaluated})
+        cxt.fail(_`${unevaluated} !== undefined`)
+      } else {
+        cxt.ok(_`${errsBefore} === ${N.errors}`)
+      }
     }
 
     function forUnmatched(

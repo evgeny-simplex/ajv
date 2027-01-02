@@ -5,6 +5,7 @@ import type {
   AnySchema,
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
+import type {ContainsItems} from "../../compile"
 import {_, str, Name} from "../../compile/codegen"
 import {alwaysValidSchema, checkStrictMode, Type} from "../../compile/util"
 
@@ -43,10 +44,9 @@ const def: CodeKeywordDefinition = {
     }
     const len = gen.const("len", _`${data}.length`)
     cxt.setParams({min, max})
-    const recordItems = it.opts.unevaluated && it.itemsRead && it.items !== true
     if (max === undefined && min === 0) {
       checkStrictMode(it, `"minContains" == 0 without "maxContains": "contains" keyword ignored`)
-      if (recordItems) recordMatchingItems()
+      if (recordsItems()) recordMatchingItems({cxt, applies: true})
       return
     }
     if (max !== undefined && min > max) {
@@ -62,9 +62,11 @@ const def: CodeKeywordDefinition = {
       return
     }
 
-    const firstMatch = recordContains()
+    const entry = recordContains()
+    if (entry?.fused) return
     const valid = gen.name("valid")
-    if (firstMatch) {
+    if (entry?.first) {
+      const firstMatch = entry.first
       validateItems(valid, (i) => gen.if(valid, () => gen.assign(firstMatch, i).break()))
     } else if (max === undefined && min === 1) {
       validateItems(valid, () => gen.if(valid, () => gen.break()))
@@ -83,19 +85,24 @@ const def: CodeKeywordDefinition = {
       validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)))
     }
 
-    function recordContains(): Name | undefined {
-      if (!recordItems) {
+    function recordsItems(): boolean | undefined {
+      return it.opts.unevaluated && it.itemsRead && it.items !== true
+    }
+
+    function recordContains(): ContainsItems | undefined {
+      if (!recordsItems()) {
         it.items = true
         return undefined
       }
-      let first: Name | undefined
-      if (max === undefined && min === 1) first = gen.var("first", len)
-      recordMatchingItems(first)
-      return first
+      const c: ContainsItems = {cxt, applies: true}
+      if (max === undefined && min === 1) c.first = gen.var("first", len)
+      else if (parentSchema.unevaluatedItems !== undefined) c.fused = {min, max}
+      recordMatchingItems(c)
+      return c
     }
 
-    function recordMatchingItems(first?: Name): void {
-      it.containsItems = [...(it.containsItems || []), {cxt, applies: true, first}]
+    function recordMatchingItems(c: ContainsItems): void {
+      it.containsItems = [...(it.containsItems || []), c]
     }
 
     function validateItems(_valid: Name, block: (i: Name) => void): void {

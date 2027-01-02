@@ -75,6 +75,13 @@ describe("items evaluated by contains", function () {
     )
   })
 
+  it("should check minContains next to an always valid unevaluatedItems", () => {
+    assertResults({contains: {type: "string"}, minContains: 2, unevaluatedItems: true}, [
+      [["a", 1, "b"], true],
+      [["a", 1], false],
+    ])
+  })
+
   it("should apply maxContains to the items recorded for unevaluatedItems", () => {
     assertResults(
       {contains: {type: "string"}, maxContains: 1, unevaluatedItems: {type: "number"}},

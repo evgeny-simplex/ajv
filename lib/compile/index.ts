@@ -71,6 +71,7 @@ export interface ContainsItems {
   cxt: KeywordCxt
   applies: Code | true
   first?: Name
+  fused?: {min: number; max?: number}
 }
 
 export interface SchemaObjCxt extends SchemaCxt {
