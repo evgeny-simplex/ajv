@@ -1,0 +1,34 @@
+name: escape keys
+
+on:
+  push:
+    branches: [ep/escape-keys-ci]
+
+env:
+  MASTER_SHA: 4114ec548ef7bb5f12950cfdb79caf75cadbf9f3
+  PR_SHA: a3eb6638ce26662453c6c1458e0299c0a0971095
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+      - run: npm install
+      - run: bash scripts/compile-speed/builds.sh pr=$PR_SHA master=$MASTER_SHA
+      - name: escape helpers declared and not called in the PR
+        run: node scripts/compile-speed/identity.js | grep -v '"kind"\|"case"\|"at"\|"base"\|"head"\|^{\|^}' | tee scan.md
+        env:
+          SHARD: ${{ matrix.shard }}/3
+          BASE: pr
+          HEAD: master
