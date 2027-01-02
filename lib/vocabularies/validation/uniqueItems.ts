@@ -28,6 +28,7 @@ const def: CodeKeywordDefinition = {
     if (!$data && !schema) return
     const valid = gen.let("valid")
     const itemTypes = parentSchema.items ? getSchemaTypes(parentSchema.items) : []
+    const prefixItems = it.self.RULES.all.prefixItems && parentSchema.prefixItems
     cxt.block$data(valid, validateUniqueItems, _`${schemaCode} === false`)
     cxt.ok(valid)
 
@@ -36,7 +37,7 @@ const def: CodeKeywordDefinition = {
       const j = gen.let("j")
       cxt.setParams({i, j})
       gen.assign(valid, true)
-      gen.if(_`${i} > 1`, () => (canOptimize() ? loopN : loopN2)(i, j))
+      gen.if(_`${i} > 1`, () => (canOptimize() ? (prefixItems ? loopPrefixN : loopN) : loopN2)(i, j))
     }
 
     function canOptimize(): boolean {
@@ -52,6 +53,37 @@ const def: CodeKeywordDefinition = {
         gen.let(item, _`${data}[${i}]`)
         gen.if(wrongType, _`continue`)
         if (itemTypes.length > 1) gen.if(_`typeof ${item} == "string"`, _`${item} += "_"`)
+        gen
+          .if(_`typeof ${indices}[${item}] == "number"`, () => {
+            gen.assign(j, _`${indices}[${item}]`)
+            cxt.error()
+            gen.assign(valid, false).break()
+          })
+          .code(_`${indices}[${item}] = ${i}`)
+      })
+    }
+
+    function loopPrefixN(i: Name, j: Name): void {
+      const eql = useFunc(gen, equal)
+      const item = gen.name("item")
+      const wrongType = checkDataTypes(itemTypes, item, it.opts.strictNumbers, DataType.Wrong)
+      const indices = gen.const("indices", emptyObj(gen))
+      const prefixLength: number = prefixItems.length
+      const outer = gen.name("outer")
+      gen.label(outer).for(_`;${i}--;`, () => {
+        gen.let(item, _`${data}[${i}]`)
+        gen.if(_`${i} >= ${prefixLength}`)
+        gen.if(wrongType, _`continue`)
+        gen.elseIf(_`${item} && typeof ${item} == "object"`)
+        gen.for(_`${j} = Math.min(${data}.length, ${prefixLength}); --${j} > ${i};`, () =>
+          gen.if(_`${eql}(${item}, ${data}[${j}])`, () => {
+            cxt.error()
+            gen.assign(valid, false).break(outer)
+          })
+        )
+        gen.code(_`continue`)
+        gen.endIf()
+        gen.if(_`typeof ${item} == "string"`, _`${item} += "_"`)
         gen
           .if(_`typeof ${indices}[${item}] == "number"`, () => {
             gen.assign(j, _`${indices}[${item}]`)
