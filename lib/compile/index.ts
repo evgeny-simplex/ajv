@@ -71,6 +71,8 @@ export interface ContainsItems {
   cxt: KeywordCxt
   applies: Code | true
   first?: Name
+  bits?: Name
+  scanned?: Name
 }
 
 export interface SchemaObjCxt extends SchemaCxt {

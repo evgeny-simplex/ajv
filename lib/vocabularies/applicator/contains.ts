@@ -5,6 +5,7 @@ import type {
   AnySchema,
 } from "../../types"
 import type {KeywordCxt} from "../../compile/validate"
+import type {ContainsItems} from "../../compile"
 import {_, str, Name} from "../../compile/codegen"
 import {alwaysValidSchema, checkStrictMode, Type} from "../../compile/util"
 
@@ -62,9 +63,10 @@ const def: CodeKeywordDefinition = {
       return
     }
 
-    const firstMatch = recordContains()
+    const entry = recordContains()
     const valid = gen.name("valid")
-    if (firstMatch) {
+    if (entry?.first) {
+      const firstMatch = entry.first
       validateItems(valid, (i) => gen.if(valid, () => gen.assign(firstMatch, i).break()))
     } else if (max === undefined && min === 1) {
       validateItems(valid, () => gen.if(valid, () => gen.break()))
@@ -80,22 +82,41 @@ const def: CodeKeywordDefinition = {
     function validateItemsWithCount(): void {
       const schValid = gen.name("_valid")
       const count = gen.let("count", 0)
-      validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)))
+      if (entry?.bits && entry.scanned) {
+        validateItemsWithBits(schValid, count, entry.bits, entry.scanned)
+      } else {
+        validateItems(schValid, () => gen.if(schValid, () => checkLimits(count)))
+      }
     }
 
-    function recordContains(): Name | undefined {
+    function validateItemsWithBits(schValid: Name, count: Name, bits: Name, scanned: Name): void {
+      validateItems(schValid, (i) => {
+        gen.assign(scanned, i)
+        gen.if(schValid, () => {
+          gen.if(_`${i} < 31`, () => gen.code(_`${bits} |= 1 << ${i}`))
+          checkLimits(count)
+        })
+      })
+    }
+
+    function recordContains(): ContainsItems | undefined {
       if (!recordItems) {
         it.items = true
         return undefined
       }
-      let first: Name | undefined
-      if (max === undefined && min === 1) first = gen.var("first", len)
-      recordMatchingItems(first)
-      return first
+      const c: ContainsItems = {cxt, applies: true}
+      if (max === undefined && min === 1) {
+        c.first = gen.var("first", len)
+      } else {
+        c.bits = gen.var("bits", 0)
+        c.scanned = gen.var("scanned", -1)
+      }
+      it.containsItems = [...(it.containsItems || []), c]
+      return c
     }
 
-    function recordMatchingItems(first?: Name): void {
-      it.containsItems = [...(it.containsItems || []), {cxt, applies: true, first}]
+    function recordMatchingItems(): void {
+      it.containsItems = [...(it.containsItems || []), {cxt, applies: true}]
     }
 
     function validateItems(_valid: Name, block: (i: Name) => void): void {

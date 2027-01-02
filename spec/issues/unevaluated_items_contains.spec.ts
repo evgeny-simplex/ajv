@@ -86,6 +86,14 @@ describe("items evaluated by contains", function () {
     )
   })
 
+  it("should apply maxContains to the items recorded for unevaluatedItems beyond 31 items", () => {
+    const strings = Array.from({length: 35}, (_, i) => `s${i}`)
+    assertResults({contains: {type: "string"}, maxContains: 40, unevaluatedItems: false}, [
+      [strings, true],
+      [[...strings.slice(0, 33), 1, "s"], false],
+    ])
+  })
+
   it("should treat all items as evaluated by contains that every item matches", () => {
     assertResults({prefixItems: [{type: "number"}], contains: true, unevaluatedItems: false}, [
       [[1, "a"], true],

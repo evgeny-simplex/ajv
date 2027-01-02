@@ -86,7 +86,9 @@ const def: CodeKeywordDefinition = {
     }
 
     function matcher(c: ContainsItems): (i: Name) => void {
-      const check = c.first ? checkAfter(c, c.first) : checkItem(c)
+      let check = checkItem(c)
+      if (c.first) check = checkAfter(c, c.first)
+      else if (c.bits && c.scanned) check = checkBits(c, c.bits, c.scanned)
       const guarded = c.applies === true ? check : checkIf(c.applies, check)
       return (i) => {
         const matched = gen.name("matched")
@@ -106,6 +108,15 @@ const def: CodeKeywordDefinition = {
         gen.var(matched, _`${i} === ${first}`)
         gen.if(_`${i} > ${first}`, () => validateContains(c, i, matched))
       }
+    }
+
+    function checkBits(c: ContainsItems, bits: Name, scanned: Name): CheckItem {
+      return (i, matched) =>
+        gen.if(
+          _`${i} <= ${scanned} && ${i} < 31`,
+          () => gen.var(matched, _`(${bits} >>> ${i} & 1) === 1`),
+          () => validateContains(c, i, matched)
+        )
     }
 
     function checkIf(applies: Code, check: CheckItem): CheckItem {
